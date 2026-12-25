@@ -5,9 +5,9 @@
   const mul = v => '×' + (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString());
 
   const STAGES = [
-    { id: 'spring', name: '春の畑', boss: '大王かぶ', crops: ['carrot', 'strawberry', 'cabbage', 'turnip'], hp: 2, val: 1, quota: 350, toss: 0.5, bossHp: 600 },
-    { id: 'summer', name: '夏の畑', boss: '横綱すいか', crops: ['tomato', 'corn', 'eggplant', 'watermelon'], hp: 7, val: 5, quota: 1300, toss: 0.5, bossHp: 4000 },
-    { id: 'autumn', name: '秋の畑', boss: 'でっぷりかぼちゃ', crops: ['sweetpotato', 'grape', 'apple', 'pumpkin'], hp: 38, val: 48, quota: 6000, toss: 0.15, bossHp: 900000 },
+    { id: 'spring', name: '春の畑', boss: '大王かぶ', crops: ['carrot', 'strawberry', 'cabbage', 'turnip'], hp: 2, val: 1, quota: 500, toss: 0.5, bossHp: 2500 },
+    { id: 'summer', name: '夏の畑', boss: '横綱すいか', crops: ['tomato', 'corn', 'eggplant', 'watermelon'], hp: 7, val: 5, quota: 2500, toss: 0.5, bossHp: 16000 },
+    { id: 'autumn', name: '秋の畑', boss: 'でっぷりかぼちゃ', crops: ['sweetpotato', 'grape', 'apple', 'pumpkin'], hp: 38, val: 48, quota: 9000, toss: 0.15, bossHp: 1800000 },
     { id: 'winter', name: '冬の畑', boss: '雪だるま大根', crops: ['daikon', 'mikan', 'hakusai', 'broccoli'], hp: 700, val: 220, quota: 120000, toss: 0.08, bossHp: 12000000000 },
     { id: 'sky', name: '天空の畑', boss: 'おてんとマト', crops: ['peach', 'pineapple', 'melon', 'starfruit'], hp: 15000, val: 1000, quota: 350000, toss: 0.02, bossHp: 5000000000000 },
   ];
@@ -110,6 +110,8 @@
     { id: 'C2', br: 'c', name: '大黒さま', desc: 'その朝に残していたお金の桁数だけ売値アップ（1桁+15%）' },
   ];
   const ART_NEED = 12;
+  // いちばん下の段は、はじめの数レベルだけ割安。初日の稼ぎ(家宝なしで約100)で1〜2個買える
+  const EARLY = [.15, .2, .5];
 
   const HEIR = [
     { id: '', name: 'まっさら', desc: '何も持たずに始める' },
@@ -141,7 +143,7 @@
   const COLS = 34, ROWS = 16, TILE = 40, FX = 120, FY = 200; // 畑の左上
   function plotSize(l) { return [Math.min(COLS, 14 + 2 * l), Math.min(ROWS, 8 + l - (l > 8 ? l - 8 : 0))]; }
 
-  const D = { F, RE, BLESS, blessCost, starsFor, STAGES, TYPE_HP, TYPE_VAL, TYPE_W, CROP_NAME, BRANCHES, ROW_NEED, SKILLS, ARTS, ART_NEED, HEIR, COLS, ROWS, TILE, FX, FY, W: 1600, H: 900, plotSize,
+  const D = { EARLY, F, RE, BLESS, blessCost, starsFor, STAGES, TYPE_HP, TYPE_VAL, TYPE_W, CROP_NAME, BRANCHES, ROW_NEED, SKILLS, ARTS, ART_NEED, HEIR, COLS, ROWS, TILE, FX, FY, W: 1600, H: 900, plotSize,
     SK: Object.fromEntries(SKILLS.map(s => [s.id, s])) };
   if (typeof module !== 'undefined') module.exports = D; else root.D = D;
 })(this);
