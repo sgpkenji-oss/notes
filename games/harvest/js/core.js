@@ -8,7 +8,7 @@
   const noRe = () => ({ n: 0, star: 0, bl: {}, keep: [] });
   function newGame(heir = '', re = noRe()) {
     const G = { v: 1, gold: 0, day: 1, time: 0, stage: 0, open: 0, lv: {}, arts: [], seeds: 0, heir, reaped: [0, 0, 0, 0, 0],
-      bossLeft: STAGES.map(() => 1), bossAt: [], total: 0, crops: {}, earned: 0, best: 0, maxCombo: 0, cleared: false, src: {}, re };
+      bossLeft: STAGES.map(() => 1), bossAt: [], total: 0, crops: {}, earned: 0, best: 0, maxCombo: 0, cleared: false, src: {}, re, v: 3 };
     D.SKILLS.forEach(s => G.lv[s.id] = free(G, s));
     G.arts = (re.keep || []).slice(0, re.bl.art || 0); G.seeds = re.bl.seed || 0;
     return G;
@@ -45,7 +45,7 @@
       popP: F.pop(L.b6) + (A('B1') ? .15 : 0), popR: 66 * (A('B1') ? 1.5 : 1), popD: F.popDmg(L.b6),
       fever: F.fever(L.b7), fgain: F.fgain(L.b7) * (1 + .5 * B('fev')), fval: F.fval(L.b7), ripen: L.b7 > 0, soft: F.soft(L.b8),
       value: 1.14 ** L.b3 * 1.12 ** L.c1 * (1 + F.fame(L.c8) * G.bossAt.length) * D.RE.val(R.n) * 2 ** B('val') * (A('C2') ? 1 + .15 * Math.floor(Math.log10(Math.max(1, G.gold)) + 1) : 1),
-      len: 30 + 2.5 * L.c2 + 5 * B('day'), rateI: .02 * L.c4, season: F.season(L.c5), bulk: F.bulk(L.c6), early: L.c7, dusk: A('C1'), fame: L.c8 > 0,
+      len: 30 + 2.5 * L.c2 + 5 * B('day'), rateI: .02 * L.c4, season: F.season(L.c5), bulk: F.bulk(L.c6), bossPow: F.bossPow(D.SKILLS.reduce((a, s) => a + L[s.id], 0)), early: L.c7, dusk: A('C1'), fame: L.c8 > 0,
       clone: A('H1'), flash: A('H2'), combine: A('F1'), godbolt: A('W1'), shower: A('W2'), eldorado: A('B2'),
     };
   }
@@ -108,6 +108,8 @@
       const E = this.E, name = this.S.crops[p.k], v = this.worth(p, src, crit);
       this.earn(v); this.count++; this.got[name] = (this.got[name] || 0) + 1; this.src[src] = (this.src[src] || 0) + v;
       this.combo++; this.comboT = 1.6; if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+      // 主がいる日は、収穫した実が主に飛んでいって当たる
+      if (this.boss && !this.boss.down) this.hurtBoss(this.S.hp * this.hard * TYPE_HP[p.k] * (p.jumbo || p.gold ? 3 : 1) * this.S.toss, 'toss', p.x, p.y);
       this.emit('reap', { x: p.x, y: p.y, c: name, v, gold: p.gold, jumbo: p.jumbo, src, crit });
       if (this.fever <= 0) { this.gauge += E.fgain / this.need; if (this.gauge >= 1) this.startFever(); }
       const jumbo = p.jumbo, x = p.x, y = p.y, mhp = p.mhp / (jumbo ? 2 : 1);
@@ -126,8 +128,8 @@
     pop(x, y, dmg, big) { const r = this.E.popR * (big ? 2 : 1); this.popped++; this.emit('pop', { x, y, r, big }); this.area(x, y, r, dmg, 'b'); }
     hurtBoss(dmg, src, x, y) {
       const b = this.boss; if (!b || b.down) return;
-      b.hp -= dmg; b.hurt = .12; b.took = (b.took || 0) + dmg;
-      this.emit('bhit', { x, y, dmg, src });
+      dmg *= this.E.bossPow; b.hp -= dmg; b.took = (b.took || 0) + dmg;
+      if (src !== 'toss') { b.hurt = .12; this.emit('bhit', { x, y, dmg, src }); }
       while (b.took > b.max * .01) { b.took -= b.max * .01; const v = this.S.val * 6 * this.E.value * this.comboMul(); this.earn(v); this.emit('drip', { x: b.x, y: b.y, v }); this.combo++; this.comboT = 1.6; }
       if (b.hp <= 0) { b.down = true; b.hp = 0; const v = this.S.val * 500 * this.E.value; this.earn(v); this.emit('bossdown', { x: b.x, y: b.y, v }); this.len = Math.min(this.len, this.t + 4); }
     }
@@ -292,11 +294,29 @@
   }
   const bossReady = (G, s) => !G.bossAt[s] && s <= G.open && G.reaped[s] >= STAGES[s].quota;
 
+  // 今の力で一日戦うと主を何割削れるかの見込み。同じ乱数で中くらいの腕前の自動プレイをする。重いので少しずつ進める
+  function forecast(G, s) {
+    let a = 7; const rnd = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const d = new Day(G, s, true, { rnd, quiet: true }), B = d.boss, inp = { dx: 0, dy: 0, mx: 0, my: 0, swing: true }; let think = 0, tx = d.cx, ty = d.cy; const full = B.hp = B.max * 1e3;
+    return ms => {
+      const end = Date.now() + ms, m = d.me, dt = 1 / 20;
+      while (!d.over) {
+        if ((think -= dt) <= 0) { think = .4; if (rnd() < .6) { const w = B.a + (rnd() - .5) * 2; tx = B.x + Math.cos(w) * (B.r + 25); ty = B.y + Math.sin(w) * (B.r + 25); inp.mx = B.x; inp.my = B.y; } else { const p = d.ripeNear(m.x, m.y, 8); if (p) { inp.mx = tx = p.x; inp.my = ty = p.y; } } }
+        const x = tx - m.x, y = ty - m.y, L = Math.hypot(x, y); inp.dx = L > 8 ? x / L : 0; inp.dy = L > 8 ? y / L : 0; d.step(dt, inp);
+        if (Date.now() > end) break;
+      }
+      return d.over ? (full - B.hp) / B.max : null;
+    };
+  }
+  // 前の版のセーブ: もう出ていた主はそのまま出しておき、残りを半分にする
+  const OLD_QUOTA = [700, 3000, 7000, 12000, 18000];
+  function migrate(G, v) { if (v === 3) return; OLD_QUOTA.forEach((q, i) => { if (!G.bossAt[i] && i <= G.open && G.reaped[i] >= q) { G.reaped[i] = Math.max(G.reaped[i], STAGES[i].quota); G.bossLeft[i] *= .5; } }); G.v = 3; }
+
   // 転生: 星を受け取り、引き継ぐものを決めて、新しい畑へ
   function pay(G) { if (!G.cleared || G.paid) return 0; const n = D.starsFor(G.time, G.re.n); G.re.star += n; G.paid = n; return n; }
   function bless(G, id) { const b = D.BLESS.find(b => b.id === id), l = G.re.bl[id] || 0, c = D.blessCost(b, l); if (l >= b.max || G.re.star < c) return false; G.re.star -= c; G.re.bl[id] = l + 1; return true; }
   const reborn = (G, heir, keep) => newGame(heir, { n: G.re.n + 1, star: G.re.star, bl: { ...G.re.bl }, keep: keep.slice(0, G.re.bl.art || 0) });
 
-  const Core = { newGame, noRe, pay, bless, reborn, cost, canBuy, buy, rowOpen, branchLv, artState, takeArt, effects, Day, bossReady };
+  const Core = { forecast, migrate, newGame, noRe, pay, bless, reborn, cost, canBuy, buy, rowOpen, branchLv, artState, takeArt, effects, Day, bossReady };
   if (typeof module !== 'undefined') module.exports = Core; else root.Core = Core;
 })(this);

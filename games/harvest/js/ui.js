@@ -73,7 +73,17 @@
     const rdy = C.bossReady(G, pick), left = G.bossLeft[pick]; $('bBoss').hidden = !rdy; $('bBoss').textContent = left < 1 ? `主に再挑戦` : '主に挑む';
     const can = D.SKILLS.some(s => C.canBuy(G, s.id)), artOk = D.ARTS.some(a => C.artState(G, a.id) === 'ok');
     $('hint').textContent = artOk ? '奥義の種があります。つるの先で奥義を選べます。' : rdy ? `${D.STAGES[pick].boss}に挑めます${left < 1 ? `（残り${Math.ceil(left * 100)}%から）` : ''}。勝てば次の畑へ。` : can ? '光っているスキルを買えます。長押しで続けて買えます。' : G.day === 1 ? 'まずは畑へ。一日が終わるとここに戻ります。' : `${G.day}日目の朝。次の畑仕事へ。`;
-    result();
+    result(); foresee();
+  }
+  // 主の見込み: スキルを買うたびに計算し直す
+  let fc = { key: '' };
+  function foresee() {
+    const i = pick, box = $('fc'), key = i + JSON.stringify([G.lv, G.arts, G.re.n, G.re.bl, G.day]); box.hidden = !!G.bossAt[i]; if (box.hidden) { fc = { key: '' }; return; } if (fc.key === key) return;
+    const same = fc.i === i && fc.day === G.day, old = same ? fc.v : null; clearTimeout(fc.tm); const me = fc = { key, i, day: G.day, v: old, tm: 0 }; if (old == null) { box.className = ''; $('fcT').textContent = '主の見込みを計算中'; $('fcB').style.transform = 'scaleX(0)'; }
+    let run = null; const step = () => {
+      if (fc !== me || mode !== 'barn') { if (fc === me) fc = { key: '' }; return; } run ||= C.forecast(G, i); const r = run(7); if (r === null) { me.tm = setTimeout(step, 0); return; }
+      const v = me.v = Math.max(r, old || 0), left = G.bossLeft[i], win = v >= left * 1.15, pc = Math.min(99, Math.floor(v / left * 100)); $('fcT').textContent = win ? '主を収穫できそう！' : `主の見込み ${pc}%`; $('fcB').style.transform = `scaleX(${Math.min(1, v / left)})`; box.className = win ? 'win' : ''; $('fcS').textContent = `主への威力 ${mulT(C.effects(G).bossPow)}`; if (old != null && v > old) { void box.offsetWidth; box.classList.add('up'); }
+    }; me.tm = setTimeout(step, 180);
   }
   function result() {
     const r = last, t = `${G.re.n ? `転生${G.re.n}回目・` : ''}${G.day}日目・${time(G.time)}`; if (!r) { $('gRes').textContent = t; return; }
@@ -83,7 +93,7 @@
   function toBarn() { show('barn'); barn(); Snd.song(pick); }
 
   // ---- 一日 ----
-  function go(boss) { if (mode !== 'barn') return; G.stage = pick; save(); day = new C.Day(G, pick, boss); V.begin(day); acc = 0; down = false; show('day'); Snd.play('go'); Snd.song(pick, boss ? 1.14 : 1); V.say(boss ? D.STAGES[pick].boss + 'があらわれた！' : `${G.day}日目`, { size: boss ? 76 : 64, life: 1.3 }); $('hBoss').hidden = !boss; if (boss) V.say('光る急所をねらおう', { size: 38, y: 800, life: 3 }); else if (G.day === 1) V.say('押しっぱなしで刈る・WASDで歩く', { size: 42, y: 800, life: 4.5 }); }
+  function go(boss) { if (mode !== 'barn') return; G.stage = pick; save(); day = new C.Day(G, pick, boss); V.begin(day); acc = 0; down = false; show('day'); Snd.play('go'); Snd.song(pick, boss ? 1.14 : 1); V.say(boss ? D.STAGES[pick].boss + 'があらわれた！' : `${G.day}日目`, { size: boss ? 76 : 64, life: 1.3 }); $('hBoss').hidden = !boss; if (boss) V.say('収穫した実が主に当たる！ 光る急所もねらおう', { size: 38, y: 800, life: 3 }); else if (G.day === 1) V.say('押しっぱなしで刈る・WASDで歩く', { size: 42, y: 800, life: 4.5 }); }
   function endDay() {
     last = day.finish(); pick = last.boss === 'win' ? Math.min(4, G.open) : pick; save(); Snd.play('end'); duskT = 0; const w = last.boss; show('dusk');
     $('dusk').querySelector('h2').textContent = w === 'win' ? D.STAGES[last.stage].boss + 'を収穫！' : w === 'lose' ? `${D.STAGES[last.stage].boss} 残り${Math.ceil(last.left * 100)}%` : '日が暮れた';
@@ -138,7 +148,7 @@
   // ---- タイトル ----
   function startDemo(s) { const H = C.newGame(); Object.assign(H.lv, { b1: 10, b2: 6, b4: 5, b5: 4, b6: 6, h1: 9 + 4 * s, h2: 4, h3: 3, h6: 2, f1: 7, f4: 3, f5: 2, f2: 9 + 4 * s, w2: 9 + 4 * s, w1: 4, w4: 3, w8: s === 4 ? 3 : 0 }); if (s === 4) H.arts = ['W2']; demo = { H, s, think: 0, tx: 800, ty: 500 }; demo.day = day = new C.Day(H, s, false); day.len = 1e9; V.begin(day); }
   const read = n => { const s = load(KEY(n)); return s && s.G ? s : null; };
-  function title() { show('title'); startDemo(Math.floor(Math.random() * 5)); G = null; slots(); heirs(); $('rec').textContent = meta.clears ? `クリア ${meta.clears}回・最速 ${meta.best != null ? jpTime(meta.best) : '―'}${meta.bestRe != null ? `・転生後の最速 ${jpTime(meta.bestRe)}` : ''}` : '5つの畑の「主」を収穫すればクリア。はじめてなら2時間ほど。'; }
+  function title() { show('title'); startDemo(Math.floor(Math.random() * 5)); G = null; slots(); heirs(); $('rec').textContent = meta.clears ? `クリア ${meta.clears}回・最速 ${meta.best != null ? jpTime(meta.best) : '―'}${meta.bestRe != null ? `・転生後の最速 ${jpTime(meta.bestRe)}` : ''}` : '5つの畑の「主」を収穫すればクリア。はじめてなら1時間半ほど。'; }
   function slots() {
     $('slots').innerHTML = [...Array(SLOTS).keys()].map(n => { const s = read(n), g = s && s.G; return `<button type="button" id="slot${n + 1}" data-n="${n}" aria-pressed="${n === slot}" class="${n === slot ? 'on' : ''}${g ? '' : ' free'}"><b>${n + 1}</b>${g ? `<i class="ic" data-ic="${D.STAGES[g.open].crops[3]}"></i><span>${g.cleared ? 'クリア' : D.STAGES[g.open].name}</span>${g.re && g.re.n ? `<small class="re">転生${g.re.n}</small>` : ''}<small>${g.day}日目</small><small>${time(g.time)}</small>` : '<span>空き</span>'}</button>`; }).join('');
     icons($('slots')); $('slots').querySelectorAll('button').forEach(b => b.onclick = () => { slot = +b.dataset.n; Snd.play('hover'); slots(); $('slot' + (slot + 1)).focus({ preventScroll: true }); });
@@ -150,7 +160,7 @@
   function heirs() { const H = $('heir'); if (!meta.clears) { H.innerHTML = ''; return; } H.innerHTML = `<div>新しく始めるときの家宝</div><div class="hs">${D.HEIR.map(h => `<button type="button" data-h="${h.id}" class="${h.id === heir ? 'on' : ''}">${h.name}</button>`).join('')}</div><p>${D.HEIR.find(h => h.id === heir).desc}</p>`; H.querySelectorAll('button').forEach(b => b.onclick = () => { heir = b.dataset.h; heirs(); }); }
   $('bDel').onclick = () => { if (!confirmed('del')) return; try { localStorage.removeItem(KEY(slot)); } catch (e) { } slots(); };
   $('bNew').onclick = () => { if (!confirmed('new')) return; Snd.start(); useSlot(); G = C.newGame(heir); last = null; pick = 0; demo = null; V.drop(); save(); show('barn'); barn(); go(false); };
-  $('bCont').onclick = () => { const s = read(slot); if (!s) return; Snd.start(); useSlot(); const base = C.newGame(s.G.heir); G = Object.assign(base, s.G, { lv: Object.assign(base.lv, s.G.lv) }); last = s.last; pick = s.pick || 0; demo = null; V.drop(); if (G.cleared && !G.seen) ending(); else toBarn(); };
+  $('bCont').onclick = () => { const s = read(slot); if (!s) return; Snd.start(); useSlot(); const base = C.newGame(s.G.heir); G = Object.assign(base, s.G, { lv: Object.assign(base.lv, s.G.lv) }); C.migrate(G, s.G.v); last = s.last; pick = s.pick || 0; demo = null; V.drop(); if (G.cleared && !G.seen) ending(); else toBarn(); };
   $('bReb').onclick = () => rebirth(); $('bGo').onclick = () => go(false); $('bBoss').onclick = () => go(true); $('dusk').onclick = leaveDusk; $('bEnd').onclick = e => { if (mode === 'day' && !(day.boss && day.boss.down)) { day.over = true; } e.currentTarget.blur(); };
   const pause = p => { paused = p; $('menu').hidden = !p; down = false; for (const k in keys) keys[k] = 0; Snd.hush(p); }; $('bMenu').onclick = $('bMenu2').onclick = e => { e.currentTarget.blur(); pause(true); }; $('bBack').onclick = () => pause(false); $('bQuit').onclick = () => { pause(false); save(); demo = null; title(); };
   const apply = () => { Snd.se = opt.se; Snd.bg = opt.bg; Snd.vol(); V.shake = opt.shake; store(OPT, opt); };

@@ -5,11 +5,11 @@
   const mul = v => '×' + (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString());
 
   const STAGES = [
-    { id: 'spring', name: '春の畑', boss: '大王かぶ', crops: ['carrot', 'strawberry', 'cabbage', 'turnip'], hp: 2, val: 1, quota: 700, bossHp: 3000 },
-    { id: 'summer', name: '夏の畑', boss: '横綱すいか', crops: ['tomato', 'corn', 'eggplant', 'watermelon'], hp: 12, val: 5, quota: 3000, bossHp: 52000 },
-    { id: 'autumn', name: '秋の畑', boss: 'でっぷりかぼちゃ', crops: ['sweetpotato', 'grape', 'apple', 'pumpkin'], hp: 100, val: 24, quota: 7000, bossHp: 1800000 },
-    { id: 'winter', name: '冬の畑', boss: '雪だるま大根', crops: ['daikon', 'mikan', 'hakusai', 'broccoli'], hp: 1200, val: 120, quota: 12000, bossHp: 24000000 },
-    { id: 'sky', name: '天空の畑', boss: 'おてんとマト', crops: ['peach', 'pineapple', 'melon', 'starfruit'], hp: 18000, val: 600, quota: 18000, bossHp: 130000000 },
+    { id: 'spring', name: '春の畑', boss: '大王かぶ', crops: ['carrot', 'strawberry', 'cabbage', 'turnip'], hp: 2, val: 1, quota: 700, toss: 0.5, bossHp: 4800 },
+    { id: 'summer', name: '夏の畑', boss: '横綱すいか', crops: ['tomato', 'corn', 'eggplant', 'watermelon'], hp: 12, val: 5, quota: 5000, toss: 0.5, bossHp: 100000 },
+    { id: 'autumn', name: '秋の畑', boss: 'でっぷりかぼちゃ', crops: ['sweetpotato', 'grape', 'apple', 'pumpkin'], hp: 100, val: 24, quota: 20000, toss: 0.15, bossHp: 12000000 },
+    { id: 'winter', name: '冬の畑', boss: '雪だるま大根', crops: ['daikon', 'mikan', 'hakusai', 'broccoli'], hp: 1200, val: 120, quota: 75000, toss: 0.08, bossHp: 4500000000 },
+    { id: 'sky', name: '天空の畑', boss: 'おてんとマト', crops: ['peach', 'pineapple', 'melon', 'starfruit'], hp: 18000, val: 600, quota: 150000, toss: 0.02, bossHp: 500000000000 },
   ];
   const TYPE_HP = [1, 1.3, 1.8, 2.5], TYPE_VAL = [1, 1.5, 2.3, 3.6], TYPE_W = [0.4, 0.3, 0.2, 0.1];
   const CROP_NAME = {
@@ -44,6 +44,8 @@
     stars: l => l ? 1 + l : 0, starR: l => 140 + 16 * l,
     gold: l => .003 + .012 * l, jumbo: l => l ? .01 + .01 * l : 0, pop: l => l ? .08 + .04 * l : 0, popDmg: l => .5 + .1 * l,
     fever: l => l ? 5.5 + 1.5 * l : 5, fgain: l => 1 + .4 * l, fval: l => 1.5 + .5 * l, soft: l => l ? .75 * .9 ** (l - 1) : 1,
+    // 主への威力: スキル合計Lvで決まり、どのスキルを上げても伸びる
+    bossPow: n => 1.03 ** n,
     season: l => l ? 2 + l : 1, bulk: l => .02 * l, fame: l => .2 * l,
   };
 

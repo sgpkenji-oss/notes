@@ -2,7 +2,7 @@
 const D = require('../js/data.js'), C = require('../js/core.js');
 let bad = 0;
 for (const s of D.SKILLS) for (let l = 0; l < s.max; l++) {
-  const eff = n => { const G = C.newGame(); G.lv[s.id] = n; G.gold = 1e6; G.bossAt = [{}]; const E = C.effects(G); return JSON.stringify(E) + (s.id === 'c3' ? C.cost(G, 'h1') / 1 + ':' + .965 ** n : ''); };
+  const eff = n => { const G = C.newGame(); G.lv[s.id] = n; G.gold = 1e6; G.bossAt = [{}]; const E = C.effects(G); delete E.bossPow; /* 全スキル共通なので除く */ return JSON.stringify(E) + (s.id === 'c3' ? C.cost(G, 'h1') / 1 + ':' + .965 ** n : ''); };
   const a = s.show(l), b = s.show(l + 1), show = a === b, real = eff(l) === eff(l + 1);
   if (show || real) { bad++; console.log(s.id, s.name, `Lv${l}→${l + 1}`, show ? `表示が同じ「${a}」` : '', real ? '効果が同じ' : ''); }
 }

@@ -140,13 +140,13 @@
     for (const r of day.rains) { const y = Math.max(-10, r.y - r.r - 190); c.strokeStyle = 'rgba(190,225,255,.75)'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 46; i++) { const x = r.x + (((i * 61) % 100) / 50 - 1) * r.r * .92, u = (t * 2.6 + i * .137) % 1, yy = y + 60 + u * (r.y + r.r * .6 - y - 60); c.moveTo(x, yy); c.lineTo(x - 4, yy + 20); } c.stroke(); c.globalAlpha = Math.min(1, r.left) * .8; img(S.cloudy, r.x, y + 20, r.r * 1.3); c.globalAlpha = 1; }
     // 粒と、荷車へ飛ぶ作物
     for (const p of dust) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.sp) p.vy += (p.solid && p.im === S.dirt ? 1300 : 420) * dt; const v = 1 - p.t / p.life; if (v <= 0) continue; const s = p.s * (p.sp ? Math.sin(v * Math.PI) : .4 + v * .6); c.globalAlpha = Math.min(1, v * 1.6); c.drawImage(p.im, p.x - s / 2, p.y - s / 2, s, s); } c.globalAlpha = 1; dust = dust.filter(p => p.t < p.life);
-    let got = 0;
+    let got = 0, gone = 0;
     for (const p of fly) {
       p.t += dt; p.r += p.vr * dt;
-      if (p.t < p.hold) { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; spin(p.im, p.x, p.y, p.sz * Math.min(1, .6 + p.t * 3), p.r); }
-      else { if (!p.go) { p.go = 1; p.sx = p.x; p.sy = p.y; p.d = R(.42, .6); p.up = R(60, 240); } const u = (p.t - p.hold) / p.d; if (u >= 1) { p.done = 1; got++; continue; } const q = u * u * (1.6 - .6 * u); p.x = p.sx + (CART.x - p.sx) * q; p.y = p.sy + (CART.y - 22 - p.sy) * q - Math.sin(u * Math.PI) * p.up; spin(p.im, p.x, p.y, p.sz * (1 - .35 * u), p.r); }
+      if (p.t < (B && !B.down ? p.hold * .5 : p.hold)) { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; spin(p.im, p.x, p.y, p.sz * Math.min(1, .6 + p.t * 3), p.r); }
+      else { if (!p.go) { p.go = 1; p.t0 = p.t; p.sx = p.x; p.sy = p.y; p.d = R(.42, .6); p.up = R(60, 240); p.tx = CART.x; p.ty = CART.y - 22; if (B && !B.down) { p.b = 1; p.d = R(.2, .32); p.up = R(30, 130); p.tx = B.x + R(70, -70); p.ty = B.y + R(30, -90); } } const u = (p.t - p.t0) / p.d; if (u >= 1) { p.done = 1; if (!p.b) got++; else { gone = 1; if (!B.down && dust.length < 420) { dust.push({ im: S.gWhite, x: p.tx, y: p.ty, vx: 0, vy: 0, t: 0, life: .22, s: 70, sp: 1 }); if (B.hurt <= 0 && Math.random() < .3) B.hurt = .1; } } continue; } const q = u * u * (1.6 - .6 * u); p.x = p.sx + (p.tx - p.sx) * q; p.y = p.sy + (p.ty - p.sy) * q - Math.sin(u * Math.PI) * p.up; spin(p.im, p.x, p.y, p.sz * (1 - .35 * u), p.r); }
     }
-    base(); if (got) { cartJ = Math.min(1.4, cartJ + got * .16); fly = fly.filter(p => !p.done); } V.flying = fly.length;
+    base(); if (got) { cartJ = Math.min(1.4, cartJ + got * .16); } if (got || gone) fly = fly.filter(p => !p.done); V.flying = fly.length;
     // 大豊作
     flat(); warm += ((day.fever > 0 ? 1 : 0) - warm) * Math.min(1, dt * 6);
     if (warm > .02) { c.save(); c.globalAlpha = warm * .13; c.fillStyle = '#ffe45c'; c.translate(W / 2, H * .54); c.rotate(t * .22); for (let i = 0; i < 12; i++) { c.rotate(TAU / 12); c.beginPath(); c.moveTo(0, 0); c.lineTo(1100, -120); c.lineTo(1100, 120); c.fill(); } c.restore(); c.strokeStyle = `rgba(255,214,60,${warm * .85})`; c.lineWidth = 16 + Math.sin(t * 10) * 5; c.strokeRect(6, 6, W - 12, H - 12); }
