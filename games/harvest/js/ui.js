@@ -12,7 +12,7 @@
   const url = {}, ic = id => url[id] ||= `url(${Art.icon(id, 128).toDataURL()})`;
   const icons = root => root.querySelectorAll('[data-ic]').forEach(e => { e.style.backgroundImage = ic(e.dataset.ic); e.removeAttribute('data-ic'); });
   const save = () => { if (G) store(KEY(slot), { G, last, pick }); };
-  function show(m) { mode = m; document.body.dataset.mode = m; for (const s of ['title', 'barn', 'end', 'dusk']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
+  function show(m) { mode = m; document.body.dataset.mode = m; for (const s of ['title', 'barn', 'end', 'dusk', 'reb']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
 
   // ---- 納屋 ----
   const nodes = {}, colors = Object.fromEntries(D.BRANCHES.map(b => [b.id, b.color]));
@@ -55,7 +55,7 @@
     }
     T.innerHTML = h; T.hidden = false; const r = n.getBoundingClientRect(), w = 268, th = T.offsetHeight; let x = r.right + 14; if (x + w > innerWidth - 8) x = r.left - w - 14; T.style.left = Math.max(8, x) + 'px'; T.style.top = Math.max(8, Math.min(innerHeight - th - 8, r.top + r.height / 2 - th / 2)) + 'px';
   }
-  function hits(i) { const E = C.effects(G), S = D.STAGES[i], best = Math.max(E.ph, E.hens || E.bees || E.tractor ? E.pf * 1.3 : 0, E.bolt || E.wind || E.star ? E.pw : 0); return Math.ceil(S.hp * 1.3 * E.soft / best); }
+  function hits(i) { const E = C.effects(G), S = D.STAGES[i], best = Math.max(E.ph, E.hens || E.bees || E.tractor ? E.pf * 1.3 : 0, E.bolt || E.wind || E.stars ? E.pw : 0); return Math.ceil(S.hp * D.RE.hard(G.re.n, i) * 1.3 * E.soft / best); }
   function barn() {
     $('gGold').textContent = fmt(G.gold);
     for (const s of D.SKILLS) { const n = nodes[s.id], l = G.lv[s.id], open = C.rowOpen(G, s), max = l >= s.max; n.className = 'nd' + (l ? ' own' : '') + (max ? ' max' : '') + (!open ? ' lock' : C.canBuy(G, s.id) ? ' ok' : '') + (n.classList.contains('hit') ? ' hit' : ''); n.children[1].textContent = max ? '最大' : fmt(C.cost(G, s.id)); n.children[2].textContent = l; n.children[2].hidden = !l; n.setAttribute('aria-label', `${s.name} レベル${l}`); }
@@ -65,7 +65,7 @@
       let shown = false; for (const r of [...v.querySelectorAll('.row')].reverse()) { r.querySelector('.need')?.remove(); const need = r.dataset.r === 'art' ? D.ART_NEED : D.ROW_NEED[r.dataset.r]; if (L < need && !shown) { r.insertAdjacentHTML('beforeend', `<span class="need">あと${need - L}Lvで解放</span>`); if (r.dataset.r !== 'art') shown = r.dataset.r !== '2'; } }
     });
     const S = $('gSeeds'); S.classList.toggle('have', G.seeds > 0); S.innerHTML = G.bossAt.length ? `<i class="ic" data-ic="seed"></i>奥義の種 ${G.seeds}` : ''; icons(S);
-    if (pick > G.open) pick = G.open;
+    $('bReb').hidden = !G.cleared; if (pick > G.open) pick = G.open;
     document.querySelectorAll('.land').forEach((l, i) => {
       const s = D.STAGES[i], open = i <= G.open, done = !!G.bossAt[i], ready = open && C.bossReady(G, i); l.disabled = !open; l.className = 'land' + (i === pick ? ' on' : '') + (ready ? ' full' : '');
       l.querySelector('.tx').innerHTML = !open ? '前の主を収穫すると開く' : `<span>${done ? '主は収穫ずみ' : ready ? '主があらわれた！' : `主まで${(s.quota - G.reaped[i]).toLocaleString()}個`}</span> <span>約${hits(i)}発でとれる</span>`; l.querySelector('.pg i').style.transform = `scaleX(${open ? Math.min(1, G.reaped[i] / s.quota) : 0})`;
@@ -76,7 +76,7 @@
     result();
   }
   function result() {
-    const r = last, t = `${G.day}日目・${time(G.time)}`; if (!r) { $('gRes').textContent = t; return; }
+    const r = last, t = `${G.re.n ? `転生${G.re.n}回目・` : ''}${G.day}日目・${time(G.time)}`; if (!r) { $('gRes').textContent = t; return; }
     let s = `${t}<br>きのうは <b>${r.count.toLocaleString()}個</b> 収穫、<b>+${fmt(r.sum)}</b>`; const x = []; if (r.bulk) x.push('まとめ売り ' + fmt(r.bulk)); if (r.interest) x.push('利息 ' + fmt(r.interest)); if (x.length) s += `（うち${x.join('・')}）`;
     if (r.boss === 'lose') s += `。${D.STAGES[r.stage].boss}は残り${Math.ceil(r.left * 100)}%、次は${Math.ceil(r.carry * 100)}%から`; if (r.boss === 'win') s += `。${D.STAGES[r.stage].boss}を収穫！`; $('gRes').innerHTML = s;
   }
@@ -101,23 +101,46 @@
   // ---- 終わり ----
   const RANK = [[35, '伝説の農家'], [50, '大名人'], [70, '名人'], [100, '一人前の農家'], [1e9, '見習い卒業']];
   function ending() {
-    G.seen = true; const first = !meta.clears; meta.clears++; const isBest = meta.best === null || G.time < meta.best; if (isBest) meta.best = G.time; meta.runs.unshift({ t: Math.round(G.time), d: G.day - 1, h: G.heir, a: G.arts }); meta.runs.length = Math.min(8, meta.runs.length); store(META, meta); save(); show('end'); V.drop(); startDemo(4); Snd.play('win'); Snd.song(4);
+    G.seen = true; const first = !meta.clears; meta.clears++; const bk = G.re.n ? 'bestRe' : 'best', isBest = meta[bk] == null || G.time < meta[bk]; if (isBest) meta[bk] = G.time; const got = C.pay(G), n1 = G.re.n + 1, bv = 2 ** (G.re.bl.val || 0), bp = 1.8 ** (G.re.bl.pow || 0); meta.runs.unshift({ t: Math.round(G.time), d: G.day - 1, h: G.heir, a: G.arts }); meta.runs.length = Math.min(8, meta.runs.length); store(META, meta); save(); show('end'); V.drop(); startDemo(4); Snd.play('win'); Snd.song(4);
     const sum = Object.values(G.src).reduce((a, b) => a + b, 0) || 1, rows = [['h', '手で刈った'], ['f', 'なかま'], ['w', 'おてんき'], ['b', 'はじけた']], lv = D.BRANCHES.map(b => [b, C.branchLv(G, b.id)]), mx = Math.max(...lv.map(x => x[1]), 1);
-    $('endBox').innerHTML = `<h2>5つの畑、まるごと大収穫！</h2><div class="top"><div class="time">${jpTime(G.time)}</div><div><div class="rank">${RANK.find(r => G.time / 60 <= r[0])[1]}</div>${isBest && !first ? '最速記録を更新' : `最速 ${jpTime(meta.best)}`}<br>${G.day - 1}日・${G.total.toLocaleString()}個を収穫</div></div>
+    $('endBox').innerHTML = `<h2>5つの畑、まるごと大収穫！</h2><div class="top"><div class="time">${jpTime(G.time)}</div><div><div class="rank">${RANK.find(r => G.time / 60 <= r[0])[1]}</div>${isBest && (!first || G.re.n) ? '最速記録を更新' : `最速 ${jpTime(meta[bk])}`}<br>${G.day - 1}日・${G.total.toLocaleString()}個を収穫</div></div>
       <div class="cols"><div><h3>売上の内訳</h3>${rows.map(([k, n]) => { const v = (G.src[k] || 0) / sum; return `<div class="ln"><span>${n}</span><u style="width:${Math.max(1, v * 100)}%;background:${colors[k]}"></u><span>${Math.round(v * 100)}%</span></div>`; }).join('')}</div>
       <div><h3>育てた枝</h3>${lv.map(([b, l]) => `<div class="ln"><span>${b.name}</span><u style="width:${Math.max(1, l / mx * 100)}%;background:${b.color}"></u><span>Lv${l}</span></div>`).join('')}</div>
       <div><h3>主を収穫した時間</h3>${G.bossAt.map((b, i) => `<div class="ln"><span>${D.STAGES[i].name}</span><span>${b.day}日目</span><span>${time(b.time)}</span></div>`).join('')}</div>
       <div><h3>選んだ奥義</h3><div class="ar">${G.arts.map(a => `<i class="ic" data-ic="${a}"></i>${D.ARTS.find(x => x.id === a).name}`).join('') || 'なし（奥義なしクリア！）'}</div></div></div>
-      ${first ? '<p class="un">「家宝」が使えるようになりました。次の回は、得意にしたい枝の家宝をひとつ選んで始められます。</p>' : ''}<div class="btns"><button type="button" id="eNew">もう一度あそぶ</button><button type="button" id="eGo">この畑を続ける</button></div>`;
-    icons($('endBox')); $('eNew').onclick = () => { const free = [...Array(SLOTS).keys()].find(n => !read(n)); if (free !== undefined) slot = free; G = null; title(); }; $('eGo').onclick = () => { V.drop(); demo = null; toBarn(); };
+      <div class="un"><i class="ic" data-ic="starfruit"></i><div><b>ごほうび: 豊穣の星 ${got}個${n1 > 1 ? '' : '・「転生」が開きました'}</b><br>転生すると、次の周はずっと 売値${mulT(D.RE.val(n1) * bv)}・威力${mulT(D.RE.pow(n1) * bp)}・育つ速さ${mulT(D.RE.grow(n1))}。星でさらに強くなれます。</div></div><div class="btns"><button type="button" id="eRe">転生へ進む</button><button type="button" id="eGo">この畑を続ける</button></div>`;
+    icons($('endBox')); $('eRe').onclick = () => rebirth(); $('eGo').onclick = () => { V.drop(); demo = null; toBarn(); };
+  }
+
+  // ---- 転生 ----
+  const mulT = v => '×' + (v < 10 ? +v.toFixed(2) : fmt(v));
+  let keep = [], heirR = '';
+  function rebirth() {
+    if (!G || !G.cleared) return; C.pay(G); save(); keep = keep.filter(a => G.arts.includes(a)); if (!keep.length) heirR = G.heir;
+    if (mode !== 'reb') { show('reb'); if (!demo) { V.drop(); startDemo(4); } Snd.song(4); }
+    const R = G.re, B = id => R.bl[id] || 0, n = R.n + 1, cap = B('art'); if (keep.length > cap) keep.length = cap; for (const a of G.arts) if (keep.length < cap && !keep.includes(a)) keep.push(a);
+    const now = [D.RE.val(R.n) * 2 ** B('val'), D.RE.pow(R.n) * 1.8 ** B('pow'), D.RE.grow(R.n)], nx = [D.RE.val(n) * 2 ** B('val'), D.RE.pow(n) * 1.8 ** B('pow'), D.RE.grow(n)];
+    $('rebBox').innerHTML = `<div class="rt"><h2>${n}回目の転生</h2><div class="st"><i class="ic" data-ic="starfruit"></i>星 ${R.star}</div></div>
+      <div class="ml">${['売値', '威力', '育つ速さ'].map((t, i) => `<div><span>${t}</span><small>${mulT(now[i])} →</small><b>${mulT(nx[i])}</b></div>`).join('')}</div>
+      <p>スキルとお金は最初からになり、上の倍率とご利益はずっと残ります。夏の畑から先は、作物も手ごわくなります。</p>
+      <h3>星でご利益を授かる</h3><div class="bl">${D.BLESS.map(b => { const l = B(b.id), max = l >= b.max, c = D.blessCost(b, l), ok = !max && R.star >= c; return `<button type="button" id="bl_${b.id}" data-b="${b.id}" class="${max ? 'max' : ok ? 'ok' : ''}" ${ok ? '' : 'aria-disabled="true"'}><i class="ic" data-ic="${b.icon}"></i><strong>${b.name}</strong><span>${b.desc}</span><em>${l ? b.show(l) : 'なし'}${max ? '' : ` → ${b.show(l + 1)}`}</em><b>${max ? '最大' : `星${c}`}</b></button>`; }).join('')}</div>
+      ${cap ? `<h3>引き継ぐ奥義（${cap}つまで）</h3><div class="kp">${G.arts.map(a => `<button type="button" data-a="${a}" aria-pressed="${keep.includes(a)}" class="${keep.includes(a) ? 'on' : ''}"><i class="ic" data-ic="${a}"></i>${D.ARTS.find(x => x.id === a).name}</button>`).join('')}</div>` : ''}
+      <h3>家宝</h3><div class="kp">${D.HEIR.map(h => `<button type="button" data-h="${h.id}" aria-pressed="${h.id === heirR}" class="${h.id === heirR ? 'on' : ''}">${h.name}</button>`).join('')}</div><p>${D.HEIR.find(h => h.id === heirR).desc}</p>
+      <div class="btns"><button type="button" id="rGo">転生する</button><button type="button" id="rBack">まだ続ける</button></div>`;
+    const box = $('rebBox'); icons(box);
+    box.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (C.bless(G, b.dataset.b)) { Snd.play('art'); save(); rebirth(); $('bl_' + b.dataset.b).classList.add('hit'); } else Snd.play('no'); });
+    box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a; keep = keep.includes(a) ? [a, ...keep.filter(x => x !== a)] : [a, ...keep].slice(0, cap); Snd.play('hover'); rebirth(); });
+    box.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { heirR = b.dataset.h; Snd.play('hover'); rebirth(); });
+    $('rBack').onclick = () => { demo = null; V.drop(); toBarn(); };
+    $('rGo').onclick = () => { G = C.reborn(G, heirR, keep); keep = []; last = null; pick = 0; demo = null; V.drop(); save(); show('barn'); barn(); go(false); V.rebirth(G.re.n); };
   }
 
   // ---- タイトル ----
   function startDemo(s) { const H = C.newGame(); Object.assign(H.lv, { b1: 10, b2: 6, b4: 5, b5: 4, b6: 6, h1: 9 + 4 * s, h2: 4, h3: 3, h6: 2, f1: 7, f4: 3, f5: 2, f2: 9 + 4 * s, w2: 9 + 4 * s, w1: 4, w4: 3, w8: s === 4 ? 3 : 0 }); if (s === 4) H.arts = ['W2']; demo = { H, s, think: 0, tx: 800, ty: 500 }; demo.day = day = new C.Day(H, s, false); day.len = 1e9; V.begin(day); }
   const read = n => { const s = load(KEY(n)); return s && s.G ? s : null; };
-  function title() { show('title'); startDemo(Math.floor(Math.random() * 5)); G = null; slots(); heirs(); $('rec').textContent = meta.clears ? `クリア ${meta.clears}回・最速 ${jpTime(meta.best)}` : '5つの畑の「主」を収穫すればクリア。はじめてなら2時間ほど。'; }
+  function title() { show('title'); startDemo(Math.floor(Math.random() * 5)); G = null; slots(); heirs(); $('rec').textContent = meta.clears ? `クリア ${meta.clears}回・最速 ${meta.best != null ? jpTime(meta.best) : '―'}${meta.bestRe != null ? `・転生後の最速 ${jpTime(meta.bestRe)}` : ''}` : '5つの畑の「主」を収穫すればクリア。はじめてなら2時間ほど。'; }
   function slots() {
-    $('slots').innerHTML = [...Array(SLOTS).keys()].map(n => { const s = read(n), g = s && s.G; return `<button type="button" id="slot${n + 1}" data-n="${n}" aria-pressed="${n === slot}" class="${n === slot ? 'on' : ''}${g ? '' : ' free'}"><b>${n + 1}</b>${g ? `<i class="ic" data-ic="${D.STAGES[g.open].crops[3]}"></i><span>${g.cleared ? 'クリア' : D.STAGES[g.open].name}</span><small>${g.day}日目</small><small>${time(g.time)}</small>` : '<span>空き</span>'}</button>`; }).join('');
+    $('slots').innerHTML = [...Array(SLOTS).keys()].map(n => { const s = read(n), g = s && s.G; return `<button type="button" id="slot${n + 1}" data-n="${n}" aria-pressed="${n === slot}" class="${n === slot ? 'on' : ''}${g ? '' : ' free'}"><b>${n + 1}</b>${g ? `<i class="ic" data-ic="${D.STAGES[g.open].crops[3]}"></i><span>${g.cleared ? 'クリア' : D.STAGES[g.open].name}</span>${g.re && g.re.n ? `<small class="re">転生${g.re.n}</small>` : ''}<small>${g.day}日目</small><small>${time(g.time)}</small>` : '<span>空き</span>'}</button>`; }).join('');
     icons($('slots')); $('slots').querySelectorAll('button').forEach(b => b.onclick = () => { slot = +b.dataset.n; Snd.play('hover'); slots(); $('slot' + (slot + 1)).focus({ preventScroll: true }); });
     const has = !!read(slot); $('bCont').hidden = $('bDel').hidden = !has; $('bNew').textContent = has ? '最初から' : 'はじめる'; sure = ''; $('sure').hidden = true;
   }
@@ -128,7 +151,7 @@
   $('bDel').onclick = () => { if (!confirmed('del')) return; try { localStorage.removeItem(KEY(slot)); } catch (e) { } slots(); };
   $('bNew').onclick = () => { if (!confirmed('new')) return; Snd.start(); useSlot(); G = C.newGame(heir); last = null; pick = 0; demo = null; V.drop(); save(); show('barn'); barn(); go(false); };
   $('bCont').onclick = () => { const s = read(slot); if (!s) return; Snd.start(); useSlot(); const base = C.newGame(s.G.heir); G = Object.assign(base, s.G, { lv: Object.assign(base.lv, s.G.lv) }); last = s.last; pick = s.pick || 0; demo = null; V.drop(); if (G.cleared && !G.seen) ending(); else toBarn(); };
-  $('bGo').onclick = () => go(false); $('bBoss').onclick = () => go(true); $('dusk').onclick = leaveDusk; $('bEnd').onclick = e => { if (mode === 'day' && !(day.boss && day.boss.down)) { day.over = true; } e.currentTarget.blur(); };
+  $('bReb').onclick = () => rebirth(); $('bGo').onclick = () => go(false); $('bBoss').onclick = () => go(true); $('dusk').onclick = leaveDusk; $('bEnd').onclick = e => { if (mode === 'day' && !(day.boss && day.boss.down)) { day.over = true; } e.currentTarget.blur(); };
   const pause = p => { paused = p; $('menu').hidden = !p; down = false; for (const k in keys) keys[k] = 0; Snd.hush(p); }; $('bMenu').onclick = $('bMenu2').onclick = e => { e.currentTarget.blur(); pause(true); }; $('bBack').onclick = () => pause(false); $('bQuit').onclick = () => { pause(false); save(); demo = null; title(); };
   const apply = () => { Snd.se = opt.se; Snd.bg = opt.bg; Snd.vol(); V.shake = opt.shake; store(OPT, opt); };
   $('vSe').value = opt.se; $('vBg').value = opt.bg; $('oShake').checked = opt.shake; $('oAuto').checked = opt.auto; $('vSe').oninput = e => { opt.se = +e.target.value; apply(); }; $('vBg').oninput = e => { opt.bg = +e.target.value; apply(); }; $('oShake').onchange = e => { opt.shake = e.target.checked; apply(); }; $('oAuto').onchange = e => { opt.auto = e.target.checked; apply(); };
@@ -150,7 +173,7 @@
     V.events(day.ev); V.mark = mode === 'day'; V.draw(dt, mode === 'day' && inp, clock);
     if (mode === 'day') { hud(); if (day.over) endDay(); } else if (mode === 'dusk') { duskT += dt; if (duskT > (last.boss ? 3.2 : 2.1)) leaveDusk(); }
   }
-  document.documentElement.style.setProperty('--aim', `url("data:image/svg+xml,${encodeURIComponent(V.cursor(64))}") 32 32, crosshair`);
+  document.documentElement.style.setProperty('--aim', `url("data:image/svg+xml,${encodeURIComponent(V.cursor(40))}") 20 20, crosshair`);
   Art.load(); V.init($('cv')); build(); apply(); title(); requestAnimationFrame(frame);
   window.__game = { get G() { return G; }, set G(g) { G = g; }, get day() { return day; }, get mode() { return mode; }, barn, toBarn, go, inp, set pick(v) { pick = v; }, end: () => { day.over = true; } };
 }

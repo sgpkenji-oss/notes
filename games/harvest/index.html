@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>まるごと大収穫</title>
-<meta name="claude:search" content="農場の収穫をテーマにした2Dのインクリメンタルゲーム。マウスとWASDだけで農夫を動かし、鎌・動物・天気・品種・商売の5系統のスキルを育てて、野菜や果物を一気に収穫する。5つの畑の主を収穫すればクリアで、1回30分〜2時間ほど。セーブスロットは5つ。絵本のような明るい絵柄。farm harvest incremental game, skill tree.">
+<meta name="claude:search" content="農場の収穫をテーマにした2Dのインクリメンタルゲーム。マウスとWASDだけで農夫を動かし、鎌・動物・天気・品種・商売の5系統のスキルを育てて、野菜や果物を一気に収穫する。5つの畑の主を収穫すればクリアで、1回30分〜2時間ほど。クリア後は転生して、倍率とご利益を持ったまま強くてやり直せる。セーブスロットは5つ。絵本のような明るい絵柄。farm harvest incremental game, skill tree.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -28,6 +28,7 @@
     <div class="purse big"><i class="ic" data-ic="coin"></i><b id="gGold">0</b></div>
     <div id="gRes"></div>
     <div class="seeds" id="gSeeds"></div>
+    <button id="bReb" type="button" hidden>転生</button>
     <button id="bMenu2" type="button">メニュー</button>
   </header>
   <div class="vines" id="vines"></div>
@@ -61,6 +62,8 @@
 </div></section>
 
 <section id="end" hidden><div class="panel wide" id="endBox"></div></section>
+
+<section id="reb" hidden><div class="panel wide" id="rebBox"></div></section>
 
 <script src="js/data.js"></script>
 <script src="js/core.js"></script>

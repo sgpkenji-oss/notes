@@ -49,8 +49,8 @@ function shop(G, P, rnd) {
   }
 }
 function run(P, seed, log) {
-  const rnd = rng(seed), G = C.newGame(P.heir || ''); let fails = 0, wait = 0; const marks = [];
-  while (!G.cleared && G.day < (P.cap || 400)) {
+  const rnd = rng(seed), G = P.from || C.newGame(P.heir || ''); let fails = 0, wait = 0; const marks = [];
+  while (!G.cleared && G.day < (P.cap || 400) && G.time < (P.maxMin || 400) * 60) {
     shop(G, P, rnd); G.time += P.shop + (G.day < 6 ? P.shop : 0);
     let s = G.open; const boss = C.bossReady(G, s) && wait <= 0;
     // まだ硬すぎる畑なら一つ前へ（中級以上）
@@ -66,11 +66,24 @@ const LEVELS = {
   慣れた: { skill: .65, wise: .7, shop: 12, retry: 2, look: true, heir: true },
   突き詰め: { skill: 1, wise: 1, shop: 6, retry: 1, look: true, heir: true },
 };
+// 転生をくり返したときの時間:  node tools/simulate.js 転生 [型] [腕前]
+function rebirths(ln, st, n) {
+  const out = []; let from = null; const L = LEVELS[ln], arts = STYLES[st].arts;
+  for (let i = 0; i <= n; i++) {
+    const r = run({ ...L, style: st, heir: '', from }, 100 + i); out.push(r.min.toFixed(0) + '分'); const G = r.G; if (!r.ok) { out.push('×'); break; } const got = C.pay(G);
+    for (const id of ['art', 'val', 'pow', 'land', 'val', 'pow', 'spd', 'off', 'gold', 'fev', 'art', 'day', 'val', 'pow', 'seed']) C.bless(G, id);
+    from = C.reborn(G, HEIR_OF[st], arts);
+  }
+  return out;
+}
 const HEIR_OF = { 手しごと: 'h', なかま: 'f', おてんき: 'w', はじける: 'b', あきない: 'c', ごちゃまぜ: 'b' };
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
 if (!isMainThread) {
+  if (workerData.re) { parentPort.postMessage({ re: rebirths(workerData.ln, workerData.st, 4) }); return; }
   const { ln, st, seed, log } = workerData, L = LEVELS[ln], r = run({ ...L, style: st, heir: L.heir ? HEIR_OF[st] : '' }, seed, log);
   parentPort.postMessage({ min: r.min, day: r.day, marks: r.marks, ok: r.ok, combo: r.G.maxCombo });
+} else if (require.main === module && process.argv[2] === '転生') {
+  for (const st of (process.argv[3] || '手しごと,なかま,おてんき').split(',')) { const ln = process.argv[4] || '慣れた'; new Worker(__filename, { workerData: { re: 1, ln, st } }).on('message', m => console.log('転生', ln, st, m.re.join(' → '))); }
 } else if (require.main === module) {
   // node tools/simulate.js [回数] [型|-] [腕前|-] [log]
   const n = +process.argv[2] || 2, only = process.argv[3] || '-', lvOnly = process.argv[4] || '-', log = process.argv[5] === 'log';

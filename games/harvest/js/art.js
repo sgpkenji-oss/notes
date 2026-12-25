@@ -176,6 +176,11 @@
     load() {
       const S = this.S;
       for (const id in CROPS) { S[id] = make(100, 100, .72, CROPS[id]); S[id + '_g'] = make(72, 72, 1, c => c.drawImage(goldOf(id), 0, 0, 72, 72)); S['p_' + id] = planted(id, .72); S['pg_' + id] = planted(id, .72, true); S['pj_' + id] = make(100, 116, 1.5, c => { c.drawImage(planted(id, 1.5), 0, 0, 100, 116); face(c, 50, 68, .9); }); S['j_' + id] = make(100, 100, 1.5, c => { CROPS[id](c); face(c, 50, 60, .9, 'happy'); }); S['d_' + id] = glow(COLOR[id], 24); }
+      S.dirt = make(24, 24, 1.5, c => f(c, 'M4 14 C3 6 10 2 16 5 C22 8 22 17 16 20 C9 23 5 20 4 14Z', '#a06c44', '#6f4327', { line: 2, dx: -2, dy: -2 })); S.gViolet = glow('#c58bff', 96); S.gHoney = glow('#ffb81f', 96); S.gPink = glow('#ff7fb8', 96);
+      S.heart = make(30, 30, 1.5, c => f(c, 'M15 26 C2 17 3 5 10 5 C13 5 15 8 15 10 C15 8 17 5 20 5 C27 5 28 17 15 26Z', '#ff7f9f', '#dd4c77', { line: 2.4, dx: -2, dy: -2 }));
+      S.crown = make(60, 44, 2, c => f(c, 'M8 38 L4 10 L18 22 L30 4 L42 22 L56 10 L52 38Z', '#ffd44a', '#eda52a', { line: 4 }));
+      S.queen = make(100, 120, 2, c => { c.save(); c.translate(0, 20); ACT.bee(c); c.restore(); c.save(); c.translate(56, 34); c.scale(.6, .6); f(c, 'M8 38 L4 10 L18 22 L30 4 L42 22 L56 10 L52 38Z', '#ffd44a', '#eda52a', { line: 5 }); c.restore(); });
+      S.bull = make(100, 100, 3, c => { ACT.cow(c); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = .5; c.fillStyle = '#ffc21a'; c.fillRect(0, 0, 100, 100); });
       S.sprout = make(100, 116, .72, c => { c.translate(0, 8); ln(c, 'M50 92 V68', '#4b9434', 7); leaf(c, 50, 74, -1, 34, 12); leaf(c, 50, 72, 1, 36, 12); f(c, 'M20 98 C26 86 74 86 80 98 C74 105 26 105 20 98Z', '#a06c44', '#7f4f2e', { line: 3, dy: -4, dx: 0 }); });
       for (const a in ACT) S[a] = make(100, 100, 1.4, ACT[a]);
       for (const n of [0, 1, 2]) S['me' + n] = make(100, 120, 1.6, c => farmer(c, n));

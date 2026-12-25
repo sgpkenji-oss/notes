@@ -4,17 +4,20 @@
   const { STAGES, TYPE_HP, TYPE_VAL, TYPE_W, COLS, ROWS, TILE, FX, FY } = D;
   const TAU = Math.PI * 2;
 
-  function newGame(heir = '') {
+  // re = { n: 転生回数, star: 残りの星, bl: { ご利益: 段階 }, keep: [引き継ぐ奥義] }
+  const noRe = () => ({ n: 0, star: 0, bl: {}, keep: [] });
+  function newGame(heir = '', re = noRe()) {
     const G = { v: 1, gold: 0, day: 1, time: 0, stage: 0, open: 0, lv: {}, arts: [], seeds: 0, heir, reaped: [0, 0, 0, 0, 0],
-      bossLeft: STAGES.map(() => 1), bossAt: [], total: 0, crops: {}, earned: 0, best: 0, maxCombo: 0, cleared: false, src: {} };
-    D.SKILLS.forEach(s => G.lv[s.id] = heir && s.br === heir && s.row === 0 ? 2 : 0);
+      bossLeft: STAGES.map(() => 1), bossAt: [], total: 0, crops: {}, earned: 0, best: 0, maxCombo: 0, cleared: false, src: {}, re };
+    D.SKILLS.forEach(s => G.lv[s.id] = free(G, s));
+    G.arts = (re.keep || []).slice(0, re.bl.art || 0); G.seeds = re.bl.seed || 0;
     return G;
   }
+  const free = (G, s) => Math.min(s.max, (G.heir && s.br === G.heir && s.row === 0 ? 2 : 0) + (s.id === 'b1' ? 3 * (G.re.bl.land || 0) : 0));
   const branchLv = (G, br) => D.SKILLS.reduce((a, s) => a + (s.br === br ? G.lv[s.id] : 0), 0);
   function cost(G, id) {
-    const s = D.SK[id], base = G.heir === s.br ? 2 : 0;
-    const l = G.lv[id] - (s.row === 0 ? base : 0);
-    return Math.ceil(s.cost * s.grow ** Math.max(0, l) * .965 ** G.lv.c3 * (G.heir === s.br ? .85 : 1));
+    const s = D.SK[id], l = G.lv[id] - free(G, s);
+    return Math.ceil(s.cost * s.grow ** Math.max(0, l) * .965 ** G.lv.c3 * .7 ** (G.re.bl.off || 0) * (G.heir === s.br ? .85 : 1));
   }
   const rowOpen = (G, s) => branchLv(G, s.br) >= D.ROW_NEED[s.row];
   const canBuy = (G, id) => { const s = D.SK[id]; return rowOpen(G, s) && G.lv[id] < s.max && G.gold >= cost(G, id); };
@@ -27,36 +30,38 @@
   function takeArt(G, id) { if (artState(G, id) !== 'ok') return false; G.seeds--; G.arts.push(id); return true; }
 
   function effects(G) {
-    const L = G.lv, A = id => G.arts.includes(id);
+    const L = G.lv, A = id => G.arts.includes(id), F = D.F, R = G.re, B = id => R.bl[id] || 0;
+    const pow = D.RE.pow(R.n) * 1.8 ** B('pow'), spd = 1 + .2 * B('spd');
     return {
-      ph: 1.2 * 1.4 ** L.h1, pf: 1 * 1.4 ** L.f2, pw: 3.8 * 1.4 ** L.w2,
-      reach: 78 * (1 + .1 * L.h2), rate: 2.4 * (1 + .13 * L.h3), walk: 210 * (1 + .14 * L.h4), feet: L.h4 > 0,
-      comboCap: 100 + 100 * L.h5, blade: L.h6, crit: .07 * L.h7, wheel: L.h8,
-      hens: L.f1 * (A('F2') ? 2 : 1), fspd: 1 + .12 * L.f3, tractor: L.f4, bees: 2 * L.f5 * (A('F2') ? 2 : 1), team: 1 + .14 * L.f6,
-      mole: L.f7, cows: L.f8, half: A('F2') ? .5 : 1,
-      bolt: L.w1, wcd: 1 / (1 + .14 * L.w3), wind: L.w4 ? 1 + Math.floor(L.w4 / 3) : 0, windR: 46 + 7 * L.w4, rain: L.w5, stat: .015 * L.w6,
-      bow: 1 + .16 * L.w7, star: L.w8,
-      plots: D.plotSize(L.b1), grow: 1 + .14 * L.b2, goldP: .003 + .008 * L.b4, jumboP: .007 * L.b5,
-      popP: L.b6 ? .035 * L.b6 + (A('B1') ? .15 : 0) : (A('B1') ? .15 : 0), popR: 62 * (A('B1') ? 1.5 : 1), popD: .4 + .08 * L.b6,
-      fever: 5 + .8 * L.b7, fgain: 1 + .15 * L.b7, soft: .93 ** L.b8,
-      value: 1.14 ** L.b3 * 1.12 ** L.c1 * (1 + .08 * L.c8 * G.bossAt.length) * (A('C2') ? 1 + .15 * Math.floor(Math.log10(Math.max(1, G.gold)) + 1) : 1),
-      len: 30 + 2.5 * L.c2, rateI: .02 * L.c4, season: 1 + .5 * L.c5, bulk: .008 * L.c6, early: L.c7, dusk: A('C1'),
+      ph: 1.2 * 1.4 ** L.h1 * pow, pf: .85 * 1.4 ** L.f2 * F.teamPow(L.f6) * pow, pw: 3.8 * 1.4 ** L.w2 * pow,
+      reach: 78 * (1 + .1 * L.h2), rate: 2.4 * (1 + .13 * L.h3) * spd, walk: 210 * (1 + .14 * L.h4) * (1 + .1 * B('spd')), feet: L.h4 > 0,
+      comboRate: F.comboRate(L.h5), comboCap: F.comboCap(L.h5), blades: F.blades(L.h6), bladeLen: F.bladeLen(L.h6), bladeDmg: F.bladeDmg(L.h6), crit: F.crit(L.h7),
+      wheel: L.h8, wheelEvery: F.wheelEvery(L.h8), wheelR: F.wheelR(L.h8), wheelDmg: F.wheelDmg(L.h8),
+      hens: L.f1 * (A('F2') ? 2 : 1), fspd: (1 + .12 * L.f3) * spd, tractor: L.f4, bees: F.bees(L.f5) * (A('F2') ? 2 : 1), queens: F.queens(L.f5) * (A('F2') ? 2 : 1), queenR: F.queenR(L.f5), team: F.team(L.f6),
+      moles: F.moles(L.f7), moleR: F.moleR(L.f7), cows: F.cows(L.f8), half: A('F2') ? .5 : 1,
+      bolt: L.w1, wcd: 1 / (1 + .14 * L.w3) / spd, wind: L.w4 ? 1 + Math.floor(L.w4 / 3) : 0, windR: 46 + 7 * L.w4, rain: L.w5, rainGrow: F.rainGrow(L.w5), rainR: F.rainR(L.w5), stat: F.stat(L.w6), statJump: 5 + L.w6,
+      bow: F.bow(L.w7), stars: F.stars(L.w8), starR: F.starR(L.w8),
+      plots: D.plotSize(L.b1), grow: (1 + .14 * L.b2) * D.RE.grow(R.n), goldP: F.gold(L.b4) + .03 * B('gold'), jumboP: F.jumbo(L.b5),
+      popP: F.pop(L.b6) + (A('B1') ? .15 : 0), popR: 66 * (A('B1') ? 1.5 : 1), popD: F.popDmg(L.b6),
+      fever: F.fever(L.b7), fgain: F.fgain(L.b7) * (1 + .5 * B('fev')), fval: F.fval(L.b7), ripen: L.b7 > 0, soft: F.soft(L.b8),
+      value: 1.14 ** L.b3 * 1.12 ** L.c1 * (1 + F.fame(L.c8) * G.bossAt.length) * D.RE.val(R.n) * 2 ** B('val') * (A('C2') ? 1 + .15 * Math.floor(Math.log10(Math.max(1, G.gold)) + 1) : 1),
+      len: 30 + 2.5 * L.c2 + 5 * B('day'), rateI: .02 * L.c4, season: F.season(L.c5), bulk: F.bulk(L.c6), early: L.c7, dusk: A('C1'), fame: L.c8 > 0,
       clone: A('H1'), flash: A('H2'), combine: A('F1'), godbolt: A('W1'), shower: A('W2'), eldorado: A('B2'),
     };
   }
 
   class Day {
     constructor(G, stage, boss, opt = {}) {
-      this.G = G; this.s = stage; this.S = STAGES[stage]; this.E = effects(G); this.rnd = opt.rnd || Math.random; this.quiet = !!opt.quiet;
+      this.G = G; this.s = stage; this.S = STAGES[stage]; this.hard = D.RE.hard(G.re.n, stage); this.E = effects(G); this.rnd = opt.rnd || Math.random; this.quiet = !!opt.quiet;
       const E = this.E;
       this.t = 0; this.len = E.len + (boss ? 5 : 0); this.over = false; this.ev = []; this.later = [];
       this.held = G.gold; this.gold = 0; this.count = 0; this.got = {}; this.src = {}; this.popped = 0;
-      this.combo = 30 * E.early; this.comboT = 3; this.maxCombo = 0; this.gauge = Math.min(.95, .18 * E.early); this.fever = 0; this.fevers = 0; this.flashAt = 0;
+      this.combo = 100 * E.early; this.comboT = 3; this.maxCombo = 0; this.gauge = 0; this.lots = 0; this.fever = 0; this.fevers = 0; this.flashAt = 0;
       this.season = this.S.crops[Math.floor(this.rnd() * 4)];
       const [c, r] = E.plots; this.c0 = (COLS - c) / 2; this.r0 = 0; this.c1 = this.c0 + c; this.r1 = this.r0 + r;
       this.x0 = FX + this.c0 * TILE; this.x1 = FX + this.c1 * TILE; this.y0 = FY + this.r0 * TILE; this.y1 = FY + this.r1 * TILE;
       this.cx = (this.x0 + this.x1) / 2; this.cy = (this.y0 + this.y1) / 2;
-      this.boss = boss ? { x: this.cx, y: this.cy, r: 118, max: this.S.bossHp, hp: this.S.bossHp * G.bossLeft[stage], start: this.S.bossHp * G.bossLeft[stage], a: 0, at: 4, hurt: 0, down: false } : null;
+      this.boss = boss ? { x: this.cx, y: this.cy, r: 118, max: this.S.bossHp * this.hard, hp: this.S.bossHp * this.hard * G.bossLeft[stage], start: this.S.bossHp * this.hard * G.bossLeft[stage], a: 0, at: 4, hurt: 0, down: false } : null;
       this.grid = new Array(COLS * ROWS).fill(null); this.plots = [];
       for (let j = this.r0; j < this.r1; j++) for (let i = this.c0; i < this.c1; i++) {
         const p = { x: FX + (i + .5) * TILE, y: FY + (j + .5) * TILE, g: 1, k: 0, hp: 1, mhp: 1, gold: false, jumbo: false, hurt: 0, age: 9 };
@@ -68,25 +73,28 @@
       const at = () => ({ x: this.x0 + this.rnd() * (this.x1 - this.x0), y: this.y0 + this.rnd() * (this.y1 - this.y0) });
       this.hens = Array.from({ length: E.hens }, () => ({ ...at(), cd: this.rnd(), tg: null, dir: 1 }));
       this.bees = Array.from({ length: E.bees }, () => ({ ...at(), cd: this.rnd() * .5, tg: null, dir: 1 }));
+      this.queens = Array.from({ length: E.queens }, () => ({ ...at(), cd: this.rnd(), tg: null, dir: 1 }));
       this.winds = Array.from({ length: E.wind }, () => ({ ...at(), a: this.rnd() * TAU, cd: 0 }));
       this.blades = []; this.cows = []; this.rains = [];
       this.trac = E.tractor ? { x: this.x0, y: this.y0 + 30 + 8 * E.tractor, dir: 1, cd: 0 } : null;
       this.comb = E.combine ? { y: this.y0, dir: 1, cd: 0 } : null;
-      this.cd = { bolt: 1.5, rain: 2, star: 3, mole: 2, cow: 4 };
+      this.cd = { bolt: 1.5, rain: 2, star: 2.5, mole: 1.8, cow: 3.5 };
+      if (E.early) { this.startFever(); this.fever += E.early; }
     }
     emit(k, a) { if (!this.quiet) { a.k = k; this.ev.push(a); } }
     sow(p) {
       let r = this.rnd(), k = 0; while (k < 3 && (r -= TYPE_W[k]) > 0) k++;
+      if (this.E.season > 1 && this.rnd() < .25) k = this.S.crops.indexOf(this.season);
       p.k = k; p.g = 0; p.age = 0; p.hurt = 0;
       p.gold = this.rnd() < this.E.goldP || (this.fever > 0 && this.E.eldorado);
       p.jumbo = this.rnd() < this.E.jumboP;
-      p.mhp = p.hp = this.S.hp * TYPE_HP[k] * this.E.soft * (p.jumbo ? 4 : 1);
+      p.mhp = p.hp = this.S.hp * this.hard * TYPE_HP[k] * this.E.soft * (p.jumbo ? 4 : 1);
     }
-    comboMul() { return 1 + .002 * Math.min(this.combo, this.E.comboCap); }
+    comboMul() { return 1 + this.E.comboRate * Math.min(this.combo, this.E.comboCap); }
     worth(p, src, crit) {
       const E = this.E;
-      return this.S.val * TYPE_VAL[p.k] * (p.gold ? 8 : 1) * (p.jumbo ? 10 : 1) * E.value * this.comboMul() * (this.fever > 0 ? 1.5 : 1)
-        * (src === 'f' ? E.team : src === 'w' ? E.bow : 1) * (crit ? 2 : 1) * (E.season > 1 && this.S.crops[p.k] === this.season ? E.season : 1)
+      return this.S.val * TYPE_VAL[p.k] * (p.gold ? 8 : 1) * (p.jumbo ? 15 : 1) * E.value * this.comboMul() * (this.fever > 0 ? E.fval : 1)
+        * (src === 'f' ? E.team : src === 'w' || src === 'z' ? E.bow : 1) * (crit ? D.F.critVal : 1) * (E.season > 1 && this.S.crops[p.k] === this.season ? E.season : 1)
         * (E.dusk && this.len - this.t < 12 ? 2.5 : 1);
     }
     earn(v) { this.gold += v; }
@@ -105,16 +113,17 @@
       const jumbo = p.jumbo, x = p.x, y = p.y, mhp = p.mhp / (jumbo ? 2 : 1);
       this.sow(p);
       if (jumbo || (E.popP && this.rnd() < E.popP)) this.after(.09, () => this.pop(x, y, mhp * E.popD, jumbo));
-      if (E.stat && src !== 'z' && this.rnd() < E.stat) this.after(.05, () => this.bolt(x, y, 5, .7));
+      if (E.stat && src !== 'z' && this.rnd() < E.stat) this.after(.05, () => this.bolt(x, y, E.statJump, 1, 'z'));
+      if (E.bulk && this.lots < 20 && Math.floor(this.count / 200) > this.lots) { this.lots++; this.emit('ship', { n: this.lots, p: E.bulk * this.lots }); }
       if (E.flash && Math.floor(this.combo / 80) > this.flashAt) { this.flashAt = Math.floor(this.combo / 80); this.after(.02, () => this.flashCut()); }
     }
     after(d, fn) { this.later.push({ t: this.t + d, fn }); }
     startFever() {
       this.gauge = 0; this.fever = this.E.fever; this.fevers++;
-      if (this.E.eldorado) for (const p of this.plots) p.gold = true;
+      for (const p of this.plots) { if (this.E.eldorado) p.gold = true; if (this.E.ripen && p.g < 1) { p.g = 1; p.age = 0; } }
       this.emit('fever', {});
     }
-    pop(x, y, dmg, big) { const r = this.E.popR * (big ? 1.4 : 1); this.popped++; this.emit('pop', { x, y, r }); this.area(x, y, r, dmg, 'b'); }
+    pop(x, y, dmg, big) { const r = this.E.popR * (big ? 2 : 1); this.popped++; this.emit('pop', { x, y, r, big }); this.area(x, y, r, dmg, 'b'); }
     hurtBoss(dmg, src, x, y) {
       const b = this.boss; if (!b || b.down) return;
       b.hp -= dmg; b.hurt = .12; b.took = (b.took || 0) + dmg;
@@ -140,8 +149,8 @@
       const B = this.boss; if (B && !B.down && x0 < B.x + B.r && x1 > B.x - B.r && y0 < B.y + B.r && y1 > B.y - B.r) this.hurtBoss(dmg * 1.5, src, Math.max(x0, Math.min(x1, B.x)), Math.max(y0, Math.min(y1, B.y)));
     }
     swingAt(x, y, a, ghost) {
-      const E = this.E, m = this.me, wheel = E.wheel && m.n % 5 === 0, crit = this.rnd() < E.crit;
-      const r = E.reach * (wheel ? 1.5 + .15 * E.wheel : 1), dmg = E.ph * (wheel ? 1.5 + .3 * E.wheel : 1) * (crit ? 3 : 1), half = wheel ? Math.PI : 1.25;
+      const E = this.E, m = this.me, wheel = E.wheel && m.n % E.wheelEvery === 0, crit = this.rnd() < E.crit;
+      const r = E.reach * (wheel ? E.wheelR : 1) * (crit ? 1.3 : 1), dmg = E.ph * (wheel ? E.wheelDmg : 1) * (crit ? D.F.critDmg : 1), half = wheel ? Math.PI : 1.25;
       this.emit('swing', { x, y, a, r, wheel, crit, ghost });
       const c0 = Math.max(0, Math.floor((x - r - FX) / TILE)), c1 = Math.min(COLS - 1, Math.floor((x + r - FX) / TILE));
       const r0 = Math.max(0, Math.floor((y - r - FY) / TILE)), r1 = Math.min(ROWS - 1, Math.floor((y + r - FY) / TILE));
@@ -157,15 +166,15 @@
         const wx = B.x + Math.cos(B.a) * B.r, wy = B.y + Math.sin(B.a) * B.r * .85, weak = !ghost && Math.hypot(wx - x, wy - y) < r + 20;
         if (da < half + .5) { this.hurtBoss(dmg * (weak ? 12 : 4), 'h', weak ? wx : B.x - Math.cos(a) * B.r * .7, weak ? wy : B.y - Math.sin(a) * B.r * .6); if (weak) this.emit('weak', { x: wx, y: wy }); }
       }
-      if (E.blade) this.blades.push({ x, y, vx: Math.cos(a) * 720, vy: Math.sin(a) * 720, a, left: 220 + 70 * E.blade, r: 34 + E.reach * .12, dmg: E.ph * (.5 + .1 * E.blade), seen: new Set() });
+      for (let i = 0; i < E.blades; i++) { const b = a + (i - (E.blades - 1) / 2) * .3; this.blades.push({ x, y, vx: Math.cos(b) * 860, vy: Math.sin(b) * 860, a: b, left: E.bladeLen, r: 40 + E.reach * .16, dmg: E.ph * E.bladeDmg, seen: new Set() }); }
     }
-    flashCut() { const m = this.me, h = 70; this.emit('flash', { y: m.y, h }); this.rect(this.x0 - 1, this.x1 + 1, m.y - h, m.y + h, this.E.ph * 4, 'h'); }
+    flashCut() { const m = this.me, h = 96; this.emit('flash', { y: m.y, h }); this.rect(this.x0 - 1, this.x1 + 1, m.y - h, m.y + h, this.E.ph * 8, 'h'); }
     ripeNear(x, y, tries, max) {
       let best = null, bd = max || 1e9;
       for (let i = 0; i < tries; i++) { const p = this.plots[Math.floor(this.rnd() * this.plots.length)]; if (p.g < 1) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
       return best;
     }
-    bolt(x, y, jumps, k) {
+    bolt(x, y, jumps, k, src = 'w') {
       const E = this.E, pts = [], seen = new Set(), dmg = E.pw * k; let cx = x, cy = y; const kills = [];
       const B = this.boss; if (B && !B.down && Math.hypot(B.x - x, B.y - y) < B.r + 110) { this.hurtBoss(dmg * 5 * Math.min(4, jumps / 3), 'w', B.x, B.y - 30); }
       for (let n = 0; n <= jumps; n++) {
@@ -176,13 +185,13 @@
         }
         if (!best) break; seen.add(best); pts.push([best.x, best.y]); cx = best.x; cy = best.y;
       }
-      this.emit('bolt', { x, y, pts, sky: k >= 1 });
-      for (const p of seen) if (this.hit(p, dmg, k >= 1 ? 'w' : 'z')) kills.push([p.x, p.y]);
+      this.emit('bolt', { x, y, pts, sky: src === 'w', z: src === 'z' });
+      for (const p of seen) if (this.hit(p, dmg, src)) kills.push([p.x, p.y]);
       if (E.godbolt && kills.length) for (const [a, b] of kills) if (this.rnd() < .16) this.after(.1, () => this.bolt(a, b, 5, 1));
     }
-    starFall(x, y) {
-      const E = this.E, l = Math.max(1, E.star), r = 110 + 14 * l; this.emit('star', { x, y, r });
-      this.after(.55, () => { this.emit('boom', { x, y, r }); this.area(x, y, r, E.pw * 5, 'w'); });
+    starFall(x, y, big) {
+      const E = this.E, r = E.starR * (big ? 1 : .6), fall = big ? .6 : .45; this.emit('star', { x, y, r, big, life: fall });
+      this.after(fall, () => { this.emit('boom', { x, y, r, big }); this.area(x, y, r, E.pw * (big ? 12 : 5), 'w'); });
     }
     spot() { const B = this.boss; if (B && !B.down && this.rnd() < .5) return { x: B.x + (this.rnd() - .5) * 60, y: B.y + (this.rnd() - .5) * 60 }; return this.ripeNear(this.cx, this.cy, 4) || { x: this.cx, y: this.cy }; }
 
@@ -198,7 +207,7 @@
         p.age += dt; if (p.hurt > 0) p.hurt -= dt;
         if (p.g < 1) {
           let k = g / (.8 + .15 * p.k);
-          for (const R of this.rains) if ((p.x - R.x) ** 2 + (p.y - R.y) ** 2 < R.r * R.r) { k *= 2 + .5 * E.rain; break; }
+          for (const R of this.rains) if ((p.x - R.x) ** 2 + (p.y - R.y) ** 2 < R.r * R.r) { k *= 1 + E.rainGrow; break; }
           p.g += k; if (p.g >= 1) { p.g = 1; p.age = 0; }
         }
       }
@@ -216,7 +225,7 @@
         if (E.clone) { this.swingAt(2 * this.cx - m.x, m.y, Math.PI - m.a, true); this.swingAt(m.x, 2 * this.cy - m.y, -m.a, true); }
       }
       for (const b of this.blades) {
-        b.x += b.vx * dt; b.y += b.vy * dt; b.left -= 720 * dt;
+        b.x += b.vx * dt; b.y += b.vy * dt; b.left -= 860 * dt;
         const a = Math.max(0, Math.floor((b.x - b.r - FX) / TILE)), z = Math.min(COLS - 1, Math.floor((b.x + b.r - FX) / TILE)), c = Math.max(0, Math.floor((b.y - b.r - FY) / TILE)), d = Math.min(ROWS - 1, Math.floor((b.y + b.r - FY) / TILE));
         for (let j = c; j <= d; j++) for (let i = a; i <= z; i++) { const p = this.grid[j * COLS + i]; if (p && p.g >= 1 && !b.seen.has(p) && (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < b.r * b.r) { b.seen.add(p); this.hit(p, b.dmg, 'h'); } }
         if (B && !B.down && !b.seen.has(B) && Math.hypot(B.x - b.x, B.y - b.y) < B.r) { b.seen.add(B); this.hurtBoss(b.dmg * 3, 'h', b.x, b.y); }
@@ -232,7 +241,8 @@
         if (u.peck > 0) u.peck -= dt;
       };
       for (const h of this.hens) crew(h, 170, .5, 42, E.pf);
-      for (const b of this.bees) crew(b, 380, .28, 0, E.pf * 1.6);
+      for (const b of this.bees) crew(b, 420, .26, 0, E.pf * 2.2);
+      for (const q of this.queens) { const n = this.count; q.busy = 1; crew(q, 230, .55, E.queenR, E.pf * 6); if (this.count > n + 2) this.emit('honey', { x: q.x, y: q.y, r: E.queenR }); }
       const T = this.trac;
       if (T) {
         const hw = 30 + 8 * E.tractor, sp = (190 + 20 * E.tractor) * E.fspd; T.x += T.dir * sp * dt; T.cd -= dt;
@@ -242,13 +252,13 @@
       const C = this.comb;
       if (C) { C.y += C.dir * 130 * E.fspd * dt; C.cd -= dt; if (C.cd <= 0) { C.cd = .1; this.rect(this.x0 - 1, this.x1 + 1, C.y - 24, C.y + 24, E.pf * 1.6, 'f'); } if (C.y > this.y1 + 20) C.dir = -1; if (C.y < this.y0 - 20) C.dir = 1; }
       const cd = this.cd;
-      if (E.mole && (cd.mole -= dt) <= 0) { cd.mole = 3 * E.half / E.fspd; const p = this.spot(), r = 70 + 9 * E.mole; this.emit('mole', { x: p.x, y: p.y, r }); const { x, y } = p; this.after(.2, () => this.area(x, y, r, E.pf * 5, 'f')); }
+      if (E.moles && (cd.mole -= dt) <= 0) { cd.mole = 2.6 * E.half / E.fspd; for (let i = 0; i < E.moles; i++) this.after(i * .09, () => { const { x, y } = this.spot(), r = E.moleR; this.emit('mole', { x, y, r }); this.after(.16, () => this.area(x, y, r, E.pf * 7, 'f')); }); }
       if (E.cows && (cd.cow -= dt) <= 0) {
-        cd.cow = 12 * E.half; const dir = this.rnd() < .5 ? 1 : -1, n = 2 + E.cows; this.emit('cows', { dir });
-        for (let i = 0; i < n; i++) this.cows.push({ x: (dir > 0 ? this.x0 - 80 : this.x1 + 80) - dir * this.rnd() * 160, y: this.y0 + (i + .5) / n * (this.y1 - this.y0) + (this.rnd() - .5) * 20, dir, cd: 0 });
+        cd.cow = 10 * E.half; const dir = this.rnd() < .5 ? 1 : -1, n = E.cows; this.emit('cows', { dir });
+        for (let i = 0; i < n; i++) this.cows.push({ x: (dir > 0 ? this.x0 - 80 : this.x1 + 80) - dir * (i === n >> 1 ? -60 : this.rnd() * 420), big: i === n >> 1, y: this.y0 + (i + .5) / n * (this.y1 - this.y0) + (this.rnd() - .5) * 20, dir, cd: 0 });
       }
-      for (const c of this.cows) { c.x += c.dir * 480 * dt; c.cd -= dt; if (c.cd <= 0) { c.cd = .08; this.area(c.x, c.y, 44, E.pf * 2.5, 'f'); } }
-      if (this.cows.length) this.cows = this.cows.filter(c => c.dir > 0 ? c.x < this.x1 + 260 : c.x > this.x0 - 260);
+      for (const c of this.cows) { c.x += c.dir * 560 * dt; c.cd -= dt; if (c.cd <= 0) { c.cd = .08; this.area(c.x, c.y, c.big ? 100 : 48, E.pf * (c.big ? 7 : 3), 'f'); } }
+      if (this.cows.length) this.cows = this.cows.filter(c => c.dir > 0 ? c.x < this.x1 + 560 : c.x > this.x0 - 560);
       // てんき
       if (E.bolt && (cd.bolt -= dt) <= 0) { cd.bolt = 2.1 * E.wcd; const p = this.spot(); this.bolt(p.x, p.y, 3 + 2 * E.bolt, 1); }
       for (const w of this.winds) {
@@ -256,16 +266,16 @@
         if (w.x < this.x0 || w.x > this.x1 || w.y < this.y0 || w.y > this.y1) { w.a = Math.atan2(this.cy - w.y, this.cx - w.x) + (this.rnd() - .5); w.x = Math.max(this.x0, Math.min(this.x1, w.x)); w.y = Math.max(this.y0, Math.min(this.y1, w.y)); }
         w.cd -= dt; if (w.cd <= 0) { w.cd = .25 * E.wcd; this.area(w.x, w.y, E.windR, E.pw * .4, 'w'); }
       }
-      if (E.rain && (cd.rain -= dt) <= 0) { cd.rain = 9 * E.wcd; const p = this.plots[Math.floor(this.rnd() * this.plots.length)]; const R = { x: p.x, y: p.y, r: 150 + 22 * E.rain, left: 5 }; this.rains.push(R); this.emit('rain', { x: R.x, y: R.y }); }
-      for (const R of this.rains) R.left -= dt; if (this.rains.length) this.rains = this.rains.filter(R => R.left > 0);
-      if ((E.star || E.shower) && (cd.star -= dt) <= 0) { cd.star = 8 * E.wcd * (E.shower ? .33 : 1); const p = this.spot(); this.starFall(p.x, p.y); }
+      if (E.rain && (cd.rain -= dt) <= 0) { cd.rain = 9 * E.wcd; const p = this.plots[Math.floor(this.rnd() * this.plots.length)]; const R = { x: p.x, y: p.y, r: E.rainR, left: 5, b: .4 }; this.rains.push(R); this.emit('rain', { x: R.x, y: R.y }); }
+      for (const R of this.rains) { R.left -= dt; R.b -= dt; if (R.b <= 0) { R.b = .8 * E.wcd; const a = this.rnd() * TAU, q = this.rnd() * R.r * .8; this.bolt(R.x + Math.cos(a) * q, R.y + Math.sin(a) * q, 5, 1); } } if (this.rains.length) this.rains = this.rains.filter(R => R.left > 0);
+      if ((E.stars || E.shower) && (cd.star -= dt) <= 0) { cd.star = 7 * E.wcd * (E.shower ? .33 : 1); for (let i = 0; i < Math.max(1, E.stars); i++) this.after(i * .1, () => { const p = this.spot(); this.starFall(p.x, p.y, i === 0); }); }
       if (this.t >= this.len) this.over = true;
     }
 
     // 日没。Gに反映して結果を返す
     finish() {
       const G = this.G, E = this.E; this.over = true;
-      const bulk = this.gold * E.bulk * Math.min(20, Math.floor(this.count / 200));
+      const bulk = this.gold * E.bulk * this.lots;
       const interest = Math.min(this.held * E.rateI, this.gold * .5);
       const sum = Math.floor(this.gold + bulk + interest);
       G.gold += sum; G.earned += sum; G.best = Math.max(G.best, sum); G.total += this.count; G.reaped[this.s] += this.count; G.maxCombo = Math.max(G.maxCombo, this.maxCombo);
@@ -282,6 +292,11 @@
   }
   const bossReady = (G, s) => !G.bossAt[s] && s <= G.open && G.reaped[s] >= STAGES[s].quota;
 
-  const Core = { newGame, cost, canBuy, buy, rowOpen, branchLv, artState, takeArt, effects, Day, bossReady };
+  // 転生: 星を受け取り、引き継ぐものを決めて、新しい畑へ
+  function pay(G) { if (!G.cleared || G.paid) return 0; const n = D.starsFor(G.time, G.re.n); G.re.star += n; G.paid = n; return n; }
+  function bless(G, id) { const b = D.BLESS.find(b => b.id === id), l = G.re.bl[id] || 0, c = D.blessCost(b, l); if (l >= b.max || G.re.star < c) return false; G.re.star -= c; G.re.bl[id] = l + 1; return true; }
+  const reborn = (G, heir, keep) => newGame(heir, { n: G.re.n + 1, star: G.re.star, bl: { ...G.re.bl }, keep: keep.slice(0, G.re.bl.art || 0) });
+
+  const Core = { newGame, noRe, pay, bless, reborn, cost, canBuy, buy, rowOpen, branchLv, artState, takeArt, effects, Day, bossReady };
   if (typeof module !== 'undefined') module.exports = Core; else root.Core = Core;
 })(this);
