@@ -67,6 +67,18 @@
   // 重いときは解像度を自動で下げる
   let slow = 0, seen = 0;
   const watch = dt => { seen++; if (dt > .026) slow++; if (seen >= 120) { if (slow > 70 && V.q > .55) { V.q *= .8; V.size(); } seen = slow = 0; } };
+  // 刈る向きと範囲。作物にない水色に、白と濃い縁をつけて、何の上でも見えるようにする
+  const SKY = '#12b4ff', DARK = '#2b1a12';
+  function guide(m, r, aim) {
+    const a = m.a, h = 1.25, x = m.x, y = m.y, dx = Math.cos(a), dy = Math.sin(a), far = Math.hypot(aim.mx - x, aim.my - y), px = 1 / (k * Z); // px: 画面の1ピクセル
+    const line = (w, col) => { c.strokeStyle = col; c.lineWidth = w; c.stroke(); };
+    c.lineCap = c.lineJoin = 'round'; c.fillStyle = 'rgba(18,180,255,.2)'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, r, a - h, a + h); c.closePath(); c.fill();
+    c.beginPath(); c.arc(x, y, r, a - h, a + h); line(9 * px, DARK); line(5.5 * px, '#fff');
+    const s0 = r + 40 * px, s1 = far - 30 * px; if (s1 > s0 + 8 * px) { c.setLineDash([2 * px, 13 * px]); c.beginPath(); c.moveTo(x + dx * s0, y + dy * s0); c.lineTo(x + dx * s1, y + dy * s1); line(9 * px, DARK); line(5.5 * px, '#fff'); c.setLineDash([]); }
+    c.save(); c.translate(x + dx * r, y + dy * r); c.rotate(a); c.scale(px, px); c.beginPath(); c.moveTo(32, 0); c.lineTo(-8, -23); c.lineTo(0, 0); c.lineTo(-8, 23); c.closePath(); line(13, DARK); line(7, '#fff'); c.fillStyle = SKY; c.fill(); c.restore(); c.lineCap = 'butt';
+  }
+  // 畑でのマウスカーソル。OSのカーソルとして出すので、動きは遅れない
+  V.cursor = size => { const ring = (w, col) => `<circle cx="32" cy="32" r="19" fill="none" stroke="${col}" stroke-width="${w}"/><path d="M32 6v10M32 48v10M6 32h10M48 32h10" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`; return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64">${ring(11, DARK)}${ring(6.5, '#fff')}<circle cx="32" cy="32" r="6.5" fill="${SKY}" stroke="#fff" stroke-width="2.5"/><circle cx="32" cy="32" r="8.5" fill="none" stroke="${DARK}" stroke-width="2"/></svg>`; };
   V.draw = (dt, aim, t) => {
     watch(dt);
     clock = t; const w = V.cv.width, h = V.cv.height; if (!day) return; quake *= Math.exp(-7 * dt);
@@ -92,8 +104,6 @@
     if (E.clone) { put(m.y, () => me(2 * day.cx - m.x, m.y, Math.PI - m.a, m.sw, -m.dir, m.walk, .62, wheel)); put(2 * day.cy - m.y, () => me(m.x, 2 * day.cy - m.y, -m.a, m.sw, m.dir, m.walk, .62, wheel)); }
     if (B && !B.down) put(B.y + 60, () => { const s = 330, u = B.hurt > 0 ? 1 + Math.sin(B.hurt * 60) * .03 : 1 + Math.sin(t * 2.2) * .012; shadow(B.x, B.y + 92, 128); c.save(); c.translate(B.x, B.y + 110); c.scale(2 - u, u); c.drawImage(S['boss' + day.s + (B.hurt > 0 ? 'ouch' : 'smile')], -s / 2, -s * .93, s, s); c.restore(); });
     for (let j = -1; j <= D.ROWS; j++) { if (j >= 0 && j < D.ROWS) for (let i = day.c0; i < day.c1; i++) { const p = day.grid[j * D.COLS + i]; if (p) plant(p, t); } for (const fn of row[j + 1]) fn(); }
-    // ねらい
-    if (!day.over && aim) { c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = 3; c.setLineDash([9, 9]); c.beginPath(); c.arc(m.x, m.y, E.reach, m.a - 1.25, m.a + 1.25); c.stroke(); c.setLineDash([]); }
     if (B && !B.down) { const x = B.x + Math.cos(B.a) * B.r, y = B.y + Math.sin(B.a) * B.r * .85; c.globalAlpha = .8; img(S.gGold, x, y, 110 + Math.sin(t * 9) * 16); c.globalAlpha = 1; spin(S.spark, x, y, 58, t * 2); base(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.beginPath(); c.arc(x, y, 30 + Math.sin(t * 9) * 4, 0, TAU); c.stroke(); }
     for (const q of day.bees) { shadow(q.x, q.y + 8, 7); const y = q.y - 26 + Math.sin(t * 9 + q.x * .05) * 5; c.save(); c.translate(q.x, y); c.scale(q.dir, 1); c.drawImage(S.bee, -15, -15, 30, 30); c.restore(); }
     for (const b of day.blades) { const al = Math.min(1, b.left / 120); arc(b.x - Math.cos(b.a) * 20, b.y - 8 - Math.sin(b.a) * 20, b.r * 1.35, b.a, 1, .85 * al, '#e6fbff', .5); }
@@ -128,7 +138,7 @@
     // 夕暮れ
     const rest = day.len - day.t; if (rest < 8 && !(B && B.down)) { c.fillStyle = `rgba(255,110,40,${.2 * (1 - Math.max(0, rest) / 8)})`; c.fillRect(-ox / k, -oy / k, W + 2 * ox / k, H + 2 * oy / k); }
     // 自分の目印（にぎやかになっても見失わないように）
-    base(); if (!day.over && V.mark) { const y = m.y - 108 + Math.sin(t * 6) * 5; c.fillStyle = '#ffe45c'; c.strokeStyle = '#57382a'; c.lineWidth = 5; c.beginPath(); c.moveTo(m.x - 14, y - 9); c.lineTo(m.x + 14, y - 9); c.lineTo(m.x, y + 11); c.closePath(); c.stroke(); c.fill(); }
+    base(); if (!day.over && aim) guide(m, E.reach, aim); if (!day.over && V.mark) { const y = m.y - 108 + Math.sin(t * 6) * 5; c.fillStyle = '#ffe45c'; c.strokeStyle = '#57382a'; c.lineWidth = 5; c.beginPath(); c.moveTo(m.x - 14, y - 9); c.lineTo(m.x + 14, y - 9); c.lineTo(m.x, y + 11); c.closePath(); c.stroke(); c.fill(); }
     // 数字
     pend.t += dt; if (pend.t > .16 && pend.n) { const lv = Math.min(1, pend.n / 26); txt.push({ s: '+' + V.fmt(pend.v), x: pend.x / pend.n + R(20, -20), y: pend.y / pend.n - 40, t: 0, life: .8, size: 24 + 30 * lv, col: lv > .6 ? '#ffe45c' : '#fff' }); pend = { v: 0, n: 0, x: 0, y: 0, t: 0 }; }
     gulp.t += dt; gulp.cool -= dt; if (gulp.t > .55) { const n = gulp.n, lim = day.plots.length; if (gulp.cool <= 0 && !(B && B.down)) { const lv = n > lim * .62 ? 3 : n > lim * .4 ? 2 : n > Math.max(34, lim * .24) ? 1 : 0; if (lv) { say(['', 'ごっそり！', '大収穫！', '超・大収穫！！'][lv] + ' ' + n + '個', { size: [0, 48, 66, 88][lv], col: ['', '#fff', '#ffe45c', '#ff9ec4'][lv], y: 290, life: 1.1 }); gulp.cool = 2.6; boom(lv * 3); } } gulp.n = 0; gulp.t = 0; }

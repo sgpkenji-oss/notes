@@ -12,7 +12,7 @@
   const url = {}, ic = id => url[id] ||= `url(${Art.icon(id, 128).toDataURL()})`;
   const icons = root => root.querySelectorAll('[data-ic]').forEach(e => { e.style.backgroundImage = ic(e.dataset.ic); e.removeAttribute('data-ic'); });
   const save = () => { if (G) store(KEY(slot), { G, last, pick }); };
-  function show(m) { mode = m; for (const s of ['title', 'barn', 'end', 'dusk']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
+  function show(m) { mode = m; document.body.dataset.mode = m; for (const s of ['title', 'barn', 'end', 'dusk']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
 
   // ---- 納屋 ----
   const nodes = {}, colors = Object.fromEntries(D.BRANCHES.map(b => [b.id, b.color]));
@@ -147,9 +147,10 @@
     if (!day) return;
     if (mode === 'day') { inp.dx = (keys.KeyD || 0) - (keys.KeyA || 0); inp.dy = (keys.KeyS || 0) - (keys.KeyW || 0); inp.swing = down || opt.auto; if (touch && down) { const x = inp.mx - day.me.x, y = inp.my - day.me.y, L = Math.hypot(x, y); if (L > 60) { inp.dx = x / L; inp.dy = y / L; } } }
     if (mode !== 'dusk') { const i = demo ? bot(demo, dt) : inp; acc += dt; while (acc > 1 / 60) { day.step(1 / 60, i); acc -= 1 / 60; } }
-    V.events(day.ev); V.mark = mode === 'day'; V.draw(dt, mode === 'day', clock);
+    V.events(day.ev); V.mark = mode === 'day'; V.draw(dt, mode === 'day' && inp, clock);
     if (mode === 'day') { hud(); if (day.over) endDay(); } else if (mode === 'dusk') { duskT += dt; if (duskT > (last.boss ? 3.2 : 2.1)) leaveDusk(); }
   }
+  document.documentElement.style.setProperty('--aim', `url("data:image/svg+xml,${encodeURIComponent(V.cursor(64))}") 32 32, crosshair`);
   Art.load(); V.init($('cv')); build(); apply(); title(); requestAnimationFrame(frame);
   window.__game = { get G() { return G; }, set G(g) { G = g; }, get day() { return day; }, get mode() { return mode; }, barn, toBarn, go, inp, set pick(v) { pick = v; }, end: () => { day.over = true; } };
 }

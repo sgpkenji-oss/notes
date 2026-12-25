@@ -76,3 +76,4 @@ button:focus-visible, input:focus-visible { outline: 4px solid #3f8fd6; outline-
 #slots b { position: absolute; left: 7px; top: 4px; font: 400 14px/1.3 var(--pop); } #slots .ic { width: 38px; height: 38px; } #slots small { font-size: 13px; line-height: 1.25; } #slots .free { border-style: dashed; color: #7d6455; } #slots .on { background: #ffe88a; border-style: solid; color: var(--ink); box-shadow: 0 0 0 3px var(--red); }
 @media (max-width: 560px) { #slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } #title .panel { padding: 14px; } .btns { flex-wrap: wrap; } }
 @media (max-height: 800px) { .logo h1 { font-size: min(9vw, 62px); } #title { gap: 8px; padding-block: 8px 14px; } }
+body[data-mode=day] #cv { cursor: var(--aim); }
