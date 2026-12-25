@@ -8,7 +8,7 @@
   const noRe = () => ({ n: 0, star: 0, bl: {}, keep: [] });
   function newGame(heir = '', re = noRe()) {
     const G = { v: 1, gold: 0, day: 1, time: 0, stage: 0, open: 0, lv: {}, arts: [], seeds: 0, heir, reaped: [0, 0, 0, 0, 0],
-      bossLeft: STAGES.map(() => 1), bossAt: [], total: 0, crops: {}, earned: 0, best: 0, maxCombo: 0, cleared: false, src: {}, re, v: 3 };
+      bossLeft: STAGES.map(() => 1), bossAt: [], total: 0, crops: {}, earned: 0, best: 0, maxCombo: 0, cleared: false, src: {}, re, v: 4 };
     D.SKILLS.forEach(s => G.lv[s.id] = free(G, s));
     G.arts = (re.keep || []).slice(0, re.bl.art || 0); G.seeds = re.bl.seed || 0;
     return G;
@@ -309,8 +309,8 @@
     };
   }
   // 前の版のセーブ: もう出ていた主はそのまま出しておき、残りを半分にする
-  const OLD_QUOTA = [700, 3000, 7000, 12000, 18000];
-  function migrate(G, v) { if (v === 3) return; OLD_QUOTA.forEach((q, i) => { if (!G.bossAt[i] && i <= G.open && G.reaped[i] >= q) { G.reaped[i] = Math.max(G.reaped[i], STAGES[i].quota); G.bossLeft[i] *= .5; } }); G.v = 3; }
+  const OLD_QUOTA = { 3: [700, 5000, 20000, 75000, 150000], 2: [700, 3000, 7000, 12000, 18000] };
+  function migrate(G, v) { if (v === 4) return; OLD_QUOTA[v || 2].forEach((q, i) => { if (!G.bossAt[i] && i <= G.open && G.reaped[i] >= q) { G.reaped[i] = Math.max(G.reaped[i], STAGES[i].quota); G.bossLeft[i] *= .5; } }); G.v = 4; }
 
   // 転生: 星を受け取り、引き継ぐものを決めて、新しい畑へ
   function pay(G) { if (!G.cleared || G.paid) return 0; const n = D.starsFor(G.time, G.re.n); G.re.star += n; G.paid = n; return n; }

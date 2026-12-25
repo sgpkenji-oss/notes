@@ -72,9 +72,11 @@
     });
     const rdy = C.bossReady(G, pick), left = G.bossLeft[pick]; $('bBoss').hidden = !rdy; $('bBoss').textContent = left < 1 ? `主に再挑戦` : '主に挑む';
     const can = D.SKILLS.some(s => C.canBuy(G, s.id)), artOk = D.ARTS.some(a => C.artState(G, a.id) === 'ok');
-    $('hint').textContent = artOk ? '奥義の種があります。つるの先で奥義を選べます。' : rdy ? `${D.STAGES[pick].boss}に挑めます${left < 1 ? `（残り${Math.ceil(left * 100)}%から）` : ''}。勝てば次の畑へ。` : can ? '光っているスキルを買えます。長押しで続けて買えます。' : G.day === 1 ? 'まずは畑へ。一日が終わるとここに戻ります。' : `${G.day}日目の朝。次の畑仕事へ。`;
+    $('hint').textContent = artOk ? '奥義の種があります。つるの先で奥義を選べます。' : rdy ? `${D.STAGES[pick].boss}に挑めます${left < 1 ? `（残り${Math.ceil(left * 100)}%から）` : ''}。勝てば次の畑へ。` : can ? '光っているスキルを買えます。長押しで続けて買えます。' : G.day === 1 ? 'まずは畑へ。一日が終わるとここに戻ります。' : near();
     result(); foresee();
   }
+  // まだ何も買えないときは、いちばん近いスキルまでの残りを伝える
+  function near() { const a = D.SKILLS.filter(s => C.rowOpen(G, s) && G.lv[s.id] < s.max).sort((x, y) => C.cost(G, x.id) - C.cost(G, y.id))[0]; return a ? `「${a.name}」まであと${fmt(Math.max(1, C.cost(G, a.id) - G.gold))}。畑でかせごう。` : `${G.day}日目の朝。次の畑仕事へ。`; }
   // 主の見込み: スキルを買うたびに計算し直す
   let fc = { key: '' };
   function foresee() {
@@ -124,18 +126,18 @@
 
   // ---- 転生 ----
   const mulT = v => '×' + (v < 10 ? +v.toFixed(2) : fmt(v));
-  let keep = [], heirR = '';
+  let keep = [], heirR = '', rebG = null; // rebG: いま転生の準備をしている畑。選んだ内容は、描き直しても納屋に戻っても残す
   function rebirth() {
-    if (!G || !G.cleared) return; C.pay(G); save(); keep = keep.filter(a => G.arts.includes(a)); if (!keep.length) heirR = G.heir;
+    if (!G || !G.cleared) return; C.pay(G); save(); if (rebG !== G) { rebG = G; keep = []; heirR = G.heir; } keep = keep.filter(a => G.arts.includes(a));
     if (mode !== 'reb') { show('reb'); if (!demo) { V.drop(); startDemo(4); } Snd.song(4); }
     const R = G.re, B = id => R.bl[id] || 0, n = R.n + 1, cap = B('art'); if (keep.length > cap) keep.length = cap; for (const a of G.arts) if (keep.length < cap && !keep.includes(a)) keep.push(a);
     const now = [D.RE.val(R.n) * 2 ** B('val'), D.RE.pow(R.n) * 1.8 ** B('pow'), D.RE.grow(R.n)], nx = [D.RE.val(n) * 2 ** B('val'), D.RE.pow(n) * 1.8 ** B('pow'), D.RE.grow(n)];
     $('rebBox').innerHTML = `<div class="rt"><h2>${n}回目の転生</h2><div class="st"><i class="ic" data-ic="starfruit"></i>星 ${R.star}</div></div>
       <div class="ml">${['売値', '威力', '育つ速さ'].map((t, i) => `<div><span>${t}</span><small>${mulT(now[i])} →</small><b>${mulT(nx[i])}</b></div>`).join('')}</div>
       <p>スキルとお金は最初からになり、上の倍率とご利益はずっと残ります。夏の畑から先は、作物も手ごわくなります。</p>
+      <h3>育った状態で始めるスキル（家宝をひとつ選ぶ）</h3><div class="kp hr">${D.HEIR.map(h => { const two = D.SKILLS.filter(s => s.br === h.id && s.row === 0); return `<button type="button" data-h="${h.id}" aria-pressed="${h.id === heirR}" class="${h.id === heirR ? 'on' : ''}"><b>${h.name}</b><span>${two.map(s => `<i class="ic" data-ic="${s.id}"></i>`).join('')}${two.length ? 'Lv2から' : 'なし'}</span></button>`; }).join('')}</div><p>${D.HEIR.find(h => h.id === heirR).desc}</p>
       <h3>星でご利益を授かる</h3><div class="bl">${D.BLESS.map(b => { const l = B(b.id), max = l >= b.max, c = D.blessCost(b, l), ok = !max && R.star >= c; return `<button type="button" id="bl_${b.id}" data-b="${b.id}" class="${max ? 'max' : ok ? 'ok' : ''}" ${ok ? '' : 'aria-disabled="true"'}><i class="ic" data-ic="${b.icon}"></i><strong>${b.name}</strong><span>${b.desc}</span><em>${l ? b.show(l) : 'なし'}${max ? '' : ` → ${b.show(l + 1)}`}</em><b>${max ? '最大' : `星${c}`}</b></button>`; }).join('')}</div>
       ${cap ? `<h3>引き継ぐ奥義（${cap}つまで）</h3><div class="kp">${G.arts.map(a => `<button type="button" data-a="${a}" aria-pressed="${keep.includes(a)}" class="${keep.includes(a) ? 'on' : ''}"><i class="ic" data-ic="${a}"></i>${D.ARTS.find(x => x.id === a).name}</button>`).join('')}</div>` : ''}
-      <h3>家宝</h3><div class="kp">${D.HEIR.map(h => `<button type="button" data-h="${h.id}" aria-pressed="${h.id === heirR}" class="${h.id === heirR ? 'on' : ''}">${h.name}</button>`).join('')}</div><p>${D.HEIR.find(h => h.id === heirR).desc}</p>
       <div class="btns"><button type="button" id="rGo">転生する</button><button type="button" id="rBack">まだ続ける</button></div>`;
     const box = $('rebBox'); icons(box);
     box.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (C.bless(G, b.dataset.b)) { Snd.play('art'); save(); rebirth(); $('bl_' + b.dataset.b).classList.add('hit'); } else Snd.play('no'); });
