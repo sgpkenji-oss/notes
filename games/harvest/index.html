@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>まるごと大収穫</title>
+<meta name="claude:search" content="農場の収穫をテーマにした2Dのインクリメンタルゲーム。マウスとWASDだけで農夫を動かし、鎌・動物・天気・品種・商売の5系統のスキルを育てて、野菜や果物を一気に収穫する。5つの畑の主を収穫すればクリアで、1回30分〜2時間ほど。絵本のような明るい絵柄。farm harvest incremental game, skill tree.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="畑"></canvas>
+
+<div id="hud" hidden>
+  <div class="purse"><i class="ic" data-ic="coin"></i><b id="hGold">0</b><span id="hCombo"></span></div>
+  <div class="mid">
+    <div id="hTime" class="bar sun"><i></i><b></b></div>
+    <div id="hFever" class="bar fev"><i></i><b>大豊作ゲージ</b></div>
+    <div id="hBoss" class="bar boss" hidden><i></i><b></b></div>
+  </div>
+  <div class="side"><button id="bEnd" type="button">切り上げる</button><button id="bMenu" type="button" aria-label="メニュー">メニュー</button></div>
+</div>
+
+<section id="dusk" hidden><div><h2></h2><p class="n"></p><p class="s"></p></div></section>
+
+<section id="barn" hidden>
+  <header>
+    <div class="purse big"><i class="ic" data-ic="coin"></i><b id="gGold">0</b></div>
+    <div id="gRes"></div>
+    <div class="seeds" id="gSeeds"></div>
+    <button id="bMenu2" type="button">メニュー</button>
+  </header>
+  <div class="vines" id="vines"></div>
+  <footer>
+    <div class="lands" id="lands"></div>
+    <div class="go"><p id="hint"></p><div><button id="bBoss" type="button" hidden>主に挑む</button><button id="bGo" type="button">畑へ出る</button></div></div>
+  </footer>
+</section>
+<div id="tip" hidden></div>
+
+<section id="title">
+  <div class="logo"><h1>まるごと大収穫</h1><p>一本の鎌から、画面いっぱいの大豊作へ。</p></div>
+  <div class="panel">
+    <div class="how"><div><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>歩く</div><div><span class="mouse"></span>ねらう・押しっぱなしで刈る</div></div>
+    <div id="heir"></div>
+    <div class="btns"><button id="bCont" type="button" hidden>つづきから</button><button id="bNew" type="button">はじめる</button></div>
+    <p id="sure" hidden>いまの畑は消えます。もう一度押すと、最初から始めます。</p>
+    <p id="rec"></p>
+  </div>
+</section>
+
+<section id="menu" hidden><div class="panel">
+  <h2>ひとやすみ</h2>
+  <label for="vSe">効果音<input id="vSe" type="range" min="0" max="1" step="0.05"></label>
+  <label for="vBg">音楽<input id="vBg" type="range" min="0" max="1" step="0.05"></label>
+  <label for="oShake">画面のゆれ<input id="oShake" type="checkbox"></label>
+  <label for="oAuto">自動で鎌を振る（押さなくてよい）<input id="oAuto" type="checkbox"></label>
+  <div class="btns"><button id="bBack" type="button">つづける</button><button id="bQuit" type="button">タイトルへ</button></div>
+  <p>進み具合は一日ごとにこのブラウザへ保存されます。</p>
+</div></section>
+
+<section id="end" hidden><div class="panel wide" id="endBox"></div></section>
+
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/view.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
