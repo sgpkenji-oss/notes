@@ -12,4 +12,5 @@
 | js/core.js | ゲーム本体（描画なし。自動プレイと共用） |
 | js/art.js / view.js / audio.js | 絵 / 畑の描画と演出 / 音 |
 | js/ui.js | 納屋・タイトル・保存・入力 |
+| tools/check_skills.js | 全スキル・全レベルで表示と効果が変わるかの検査 |
 | tools/simulate.js | 腕前3段階×6つの育て方の自動プレイ |

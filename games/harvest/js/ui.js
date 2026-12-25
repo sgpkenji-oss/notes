@@ -1,17 +1,17 @@
 // 画面の切り替え・納屋（スキル）・保存・入力
 {
   const $ = id => document.getElementById(id), C = Core, fmt = V.fmt;
-  const KEY = 'marugoto.save.1', META = 'marugoto.meta.1', OPT = 'marugoto.opt.1';
+  const SLOTS = 5, KEY = n => 'marugoto.save.1' + (n ? '.slot' + (n + 1) : ''), META = 'marugoto.meta.1', OPT = 'marugoto.opt.1';
   const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
-  let G = null, mode = 'title', day = null, demo = null, last = null, pick = 0, heir = '', acc = 0, prev = 0, clock = 0, duskT = 0, paused = false, sure = false;
-  const meta = Object.assign({ clears: 0, best: null, runs: [] }, load(META)), opt = Object.assign({ se: .7, bg: .45, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, auto: false }, load(OPT));
+  let G = null, mode = 'title', day = null, demo = null, last = null, pick = 0, heir = '', acc = 0, prev = 0, clock = 0, duskT = 0, paused = false, sure = '', slot = 0;
+  const meta = Object.assign({ clears: 0, best: null, runs: [] }, load(META)), opt = Object.assign({ se: .7, bg: .45, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, auto: false, slot: 0 }, load(OPT)); slot = Math.min(SLOTS - 1, Math.max(0, opt.slot | 0));
   const inp = { dx: 0, dy: 0, mx: 800, my: 500, swing: false }, keys = {}; let down = false, touch = false;
   const time = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
   const jpTime = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + '時間' : '') + m + '分' + String(Math.floor(s % 60)).padStart(2, '0') + '秒'; };
   const url = {}, ic = id => url[id] ||= `url(${Art.icon(id, 128).toDataURL()})`;
   const icons = root => root.querySelectorAll('[data-ic]').forEach(e => { e.style.backgroundImage = ic(e.dataset.ic); e.removeAttribute('data-ic'); });
-  const save = () => { if (G) store(KEY, { G, last, pick }); };
+  const save = () => { if (G) store(KEY(slot), { G, last, pick }); };
   function show(m) { mode = m; for (const s of ['title', 'barn', 'end', 'dusk']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
 
   // ---- 納屋 ----
@@ -109,15 +109,25 @@
       <div><h3>主を収穫した時間</h3>${G.bossAt.map((b, i) => `<div class="ln"><span>${D.STAGES[i].name}</span><span>${b.day}日目</span><span>${time(b.time)}</span></div>`).join('')}</div>
       <div><h3>選んだ奥義</h3><div class="ar">${G.arts.map(a => `<i class="ic" data-ic="${a}"></i>${D.ARTS.find(x => x.id === a).name}`).join('') || 'なし（奥義なしクリア！）'}</div></div></div>
       ${first ? '<p class="un">「家宝」が使えるようになりました。次の回は、得意にしたい枝の家宝をひとつ選んで始められます。</p>' : ''}<div class="btns"><button type="button" id="eNew">もう一度あそぶ</button><button type="button" id="eGo">この畑を続ける</button></div>`;
-    icons($('endBox')); $('eNew').onclick = () => { try { localStorage.removeItem(KEY); } catch (e) { } G = null; title(); }; $('eGo').onclick = () => { V.drop(); demo = null; toBarn(); };
+    icons($('endBox')); $('eNew').onclick = () => { const free = [...Array(SLOTS).keys()].find(n => !read(n)); if (free !== undefined) slot = free; G = null; title(); }; $('eGo').onclick = () => { V.drop(); demo = null; toBarn(); };
   }
 
   // ---- タイトル ----
   function startDemo(s) { const H = C.newGame(); Object.assign(H.lv, { b1: 10, b2: 6, b4: 5, b5: 4, b6: 6, h1: 9 + 4 * s, h2: 4, h3: 3, h6: 2, f1: 7, f4: 3, f5: 2, f2: 9 + 4 * s, w2: 9 + 4 * s, w1: 4, w4: 3, w8: s === 4 ? 3 : 0 }); if (s === 4) H.arts = ['W2']; demo = { H, s, think: 0, tx: 800, ty: 500 }; demo.day = day = new C.Day(H, s, false); day.len = 1e9; V.begin(day); }
-  function title() { show('title'); startDemo(Math.floor(Math.random() * 5)); G = null; const s = load(KEY); $('bCont').hidden = !(s && s.G); $('bNew').textContent = s && s.G ? '最初から' : 'はじめる'; sure = false; $('sure').hidden = true; heirs(); $('rec').textContent = meta.clears ? `クリア ${meta.clears}回・最速 ${jpTime(meta.best)}` : '5つの畑の「主」を収穫すればクリア。はじめてなら2時間ほど。'; }
-  function heirs() { const H = $('heir'); if (!meta.clears) { H.innerHTML = ''; return; } H.innerHTML = `<div>家宝をひとつ選べます</div><div class="hs">${D.HEIR.map(h => `<button type="button" data-h="${h.id}" class="${h.id === heir ? 'on' : ''}">${h.name}</button>`).join('')}</div><p>${D.HEIR.find(h => h.id === heir).desc}</p>`; H.querySelectorAll('button').forEach(b => b.onclick = () => { heir = b.dataset.h; heirs(); }); }
-  $('bNew').onclick = () => { if (!$('bCont').hidden && !sure) { sure = true; $('sure').hidden = false; return; } Snd.start(); G = C.newGame(heir); last = null; pick = 0; demo = null; V.drop(); save(); show('barn'); barn(); go(false); };
-  $('bCont').onclick = () => { const s = load(KEY); if (!s) return; Snd.start(); const base = C.newGame(s.G.heir); G = Object.assign(base, s.G, { lv: Object.assign(base.lv, s.G.lv) }); last = s.last; pick = s.pick || 0; demo = null; V.drop(); if (G.cleared && !G.seen) ending(); else toBarn(); };
+  const read = n => { const s = load(KEY(n)); return s && s.G ? s : null; };
+  function title() { show('title'); startDemo(Math.floor(Math.random() * 5)); G = null; slots(); heirs(); $('rec').textContent = meta.clears ? `クリア ${meta.clears}回・最速 ${jpTime(meta.best)}` : '5つの畑の「主」を収穫すればクリア。はじめてなら2時間ほど。'; }
+  function slots() {
+    $('slots').innerHTML = [...Array(SLOTS).keys()].map(n => { const s = read(n), g = s && s.G; return `<button type="button" id="slot${n + 1}" data-n="${n}" aria-pressed="${n === slot}" class="${n === slot ? 'on' : ''}${g ? '' : ' free'}"><b>${n + 1}</b>${g ? `<i class="ic" data-ic="${D.STAGES[g.open].crops[3]}"></i><span>${g.cleared ? 'クリア' : D.STAGES[g.open].name}</span><small>${g.day}日目</small><small>${time(g.time)}</small>` : '<span>空き</span>'}</button>`; }).join('');
+    icons($('slots')); $('slots').querySelectorAll('button').forEach(b => b.onclick = () => { slot = +b.dataset.n; Snd.play('hover'); slots(); $('slot' + (slot + 1)).focus({ preventScroll: true }); });
+    const has = !!read(slot); $('bCont').hidden = $('bDel').hidden = !has; $('bNew').textContent = has ? '最初から' : 'はじめる'; sure = ''; $('sure').hidden = true;
+  }
+  // 消える操作は、同じボタンを2回押したときだけ実行する
+  function confirmed(what) { if (!read(slot) || sure === what) return true; sure = what; $('sure').textContent = `スロット${slot + 1}の畑は消えます。` + (what === 'new' ? 'もう一度「最初から」を押すと、新しく始めます。' : 'もう一度「消す」を押すと、空きにします。'); $('sure').hidden = false; return false; }
+  const useSlot = () => { opt.slot = slot; store(OPT, opt); $('slotNo').textContent = slot + 1; };
+  function heirs() { const H = $('heir'); if (!meta.clears) { H.innerHTML = ''; return; } H.innerHTML = `<div>新しく始めるときの家宝</div><div class="hs">${D.HEIR.map(h => `<button type="button" data-h="${h.id}" class="${h.id === heir ? 'on' : ''}">${h.name}</button>`).join('')}</div><p>${D.HEIR.find(h => h.id === heir).desc}</p>`; H.querySelectorAll('button').forEach(b => b.onclick = () => { heir = b.dataset.h; heirs(); }); }
+  $('bDel').onclick = () => { if (!confirmed('del')) return; try { localStorage.removeItem(KEY(slot)); } catch (e) { } slots(); };
+  $('bNew').onclick = () => { if (!confirmed('new')) return; Snd.start(); useSlot(); G = C.newGame(heir); last = null; pick = 0; demo = null; V.drop(); save(); show('barn'); barn(); go(false); };
+  $('bCont').onclick = () => { const s = read(slot); if (!s) return; Snd.start(); useSlot(); const base = C.newGame(s.G.heir); G = Object.assign(base, s.G, { lv: Object.assign(base.lv, s.G.lv) }); last = s.last; pick = s.pick || 0; demo = null; V.drop(); if (G.cleared && !G.seen) ending(); else toBarn(); };
   $('bGo').onclick = () => go(false); $('bBoss').onclick = () => go(true); $('dusk').onclick = leaveDusk; $('bEnd').onclick = e => { if (mode === 'day' && !(day.boss && day.boss.down)) { day.over = true; } e.currentTarget.blur(); };
   const pause = p => { paused = p; $('menu').hidden = !p; down = false; for (const k in keys) keys[k] = 0; Snd.hush(p); }; $('bMenu').onclick = $('bMenu2').onclick = e => { e.currentTarget.blur(); pause(true); }; $('bBack').onclick = () => pause(false); $('bQuit').onclick = () => { pause(false); save(); demo = null; title(); };
   const apply = () => { Snd.se = opt.se; Snd.bg = opt.bg; Snd.vol(); V.shake = opt.shake; store(OPT, opt); };
