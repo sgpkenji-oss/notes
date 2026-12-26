@@ -214,6 +214,6 @@
     if (mode === 'day') { hud(); if (day.over) endDay(); } else if (mode === 'dusk') { duskT += dt; if (duskT > (last.boss ? 3.2 : 2.1)) leaveDusk(); }
   }
   document.documentElement.style.setProperty('--aim', `url("data:image/svg+xml,${encodeURIComponent(V.cursor(40))}") 20 20, crosshair`);
-  Art.load(); V.init($('cv')); build(); apply(); title(); requestAnimationFrame(frame);
+  Art.load(); V.init($('cv')); build(); Art.keep(); apply(); title(); requestAnimationFrame(frame);
   window.__game = { get G() { return G; }, set G(g) { G = g; }, get day() { return day; }, get mode() { return mode; }, barn, toBarn, go, inp, set pick(v) { pick = v; }, end: () => { day.over = true; } };
 }

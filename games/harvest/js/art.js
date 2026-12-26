@@ -1,7 +1,8 @@
 // 絵はすべてここで描いて、画像としてためておく。1キャラ=100×100の座標。光は左上から。
 (function () {
   const LINE = '#57382a', TAU = Math.PI * 2;
-  function make(w, h, k, fn) { const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const x = c.getContext('2d'); x.scale(k, k); x.lineJoin = x.lineCap = 'round'; fn(x); return c; }
+  const temp = []; // 絵を作るときに使ったcanvas
+  function make(w, h, k, fn) { const c = document.createElement('canvas'); temp.push(c); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const x = c.getContext('2d'); x.scale(k, k); x.lineJoin = x.lineCap = 'round'; fn(x); return c; }
   const P = d => (typeof d === 'string' ? new Path2D(d) : d);
   const EL = (x, y, rx, ry = rx, r = 0) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, r, 0, TAU); return p; };
   // 影つきの塗り: まず影色で塗り、少しずらした本体色を重ねる
@@ -142,9 +143,9 @@
     for (const x of [50, 130]) { f(c, EL(x, 100, 23), '#8a5a35', '#6b4327', { line: 4.4 }); f(c, EL(x, 100, 14), '#e8c48e', null, { line: 3 }); ln(c, `M${x} 86 V114 M${x - 14} 100 H${x + 14}`, '#8a5a35', 4); f(c, EL(x, 100, 4), '#6b4327', null, { line: 0 }); }
   }
   // 世界全体(1600×900)の背景。soil=畑の範囲
-  function land(i, k, soil, W = 1600, H = 900) {
+  function land(i, k, soil, W = 1600, H = 900, cv = document.createElement('canvas'), v = { x: 0, y: 0, w: W, h: H }) {
     const L = LAND[i], r = rnd(77 + i * 13);
-    return make(W, H, k, c => {
+    cv.width = Math.ceil(v.w * k); cv.height = Math.ceil(v.h * k); const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -v.x * k, -v.y * k); c.lineJoin = c.lineCap = 'round'; {
       let g = c.createLinearGradient(0, 0, 0, 190); g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]); c.fillStyle = g; c.fillRect(0, 0, W, 220);
       c.globalAlpha = .9; for (let n = 0; n < 6; n++) { const x = r() * (W - 100), y = r() * 60 - 20; cloudSoft(c, x, y, .9 + r() * .8); } c.globalAlpha = 1;
       c.fillStyle = L.hill[1]; c.beginPath(); c.moveTo(0, 220); for (let x = 0; x <= W; x += 20) c.lineTo(x, 116 + Math.sin(x / 150 + i) * 22 + Math.sin(x / 61) * 7); c.lineTo(W, 220); c.fill();
@@ -160,7 +161,7 @@
         for (let y = y0; y < y1; y += 40) { c.fillStyle = L.soil[1]; c.beginPath(); c.roundRect(x0 - 4, y + 27, x1 - x0 + 8, 12, 6); c.fill(); c.fillStyle = 'rgba(255,235,200,.13)'; c.beginPath(); c.roundRect(x0 - 4, y + 5, x1 - x0 + 8, 9, 5); c.fill(); }
         c.restore(); c.strokeStyle = LINE; c.lineWidth = 4; c.stroke(p);
       }
-    });
+    } return cv;
   }
   function cloudSoft(c, x, y, k) { c.save(); c.translate(x, y); c.scale(k, k); c.fillStyle = '#ffffff'; c.beginPath(); c.ellipse(40, 50, 34, 16, 0, 0, TAU); c.ellipse(66, 42, 26, 18, 0, 0, TAU); c.ellipse(94, 50, 32, 15, 0, 0, TAU); c.fill(); c.restore(); }
   const glow = (col, n = 64) => make(n, n, 1, c => { const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); g.addColorStop(0, col); g.addColorStop(1, col.slice(0, 7) + '00'); c.fillStyle = g; c.fillRect(0, 0, n, n); });
@@ -172,7 +173,13 @@
     if (gold) { c.drawImage(goldOf(id), 0, 0, 100, 100); } else CROPS[id](c);
     c.restore(); f(c, 'M14 106 C18 90 82 90 86 106 C80 114 20 114 14 106Z', '#a06c44', '#7f4f2e', { line: 3, dy: -4, dx: 0 });
   }); }
-  const Art = { make, LINE, CROPS, COLOR, LAND, ACT, face, ICON, land, S: {}, icon(id, px = 96) { return this.S['i' + id + px] ||= make(100, 100, px / 100, c => { c.translate(5, 5); c.scale(.9, .9); (ICON[id] || CROPS[id])(c); }); },
+  const Art = { make, LINE, CROPS, COLOR, LAND, ACT, face, ICON, land, S: {}, icon(id, px = 96) { return make(100, 100, px / 100, c => { c.translate(5, 5); c.scale(.9, .9); (ICON[id] || CROPS[id])(c); }); },
+    // canvasのままだと、iPhoneがメモリ整理のときに中身を捨てて絵が消えることがある。PNGの画像に移せば、捨てられても自動で描き直される
+    async keep() {
+      const S = this.S, old = new Map(); for (const id in S) if (S[id] instanceof HTMLCanvasElement) { if (!old.has(S[id])) old.set(S[id], []); old.get(S[id]).push(id); }
+      let n = 0; for (const [cv, ids] of old) { const im = new Image(); im.src = cv.toDataURL(); try { await im.decode(); if (im.width !== cv.width) continue; for (const id of ids) S[id] = im; } catch (e) { old.delete(cv); } if (++n % 12 === 0) await new Promise(r => setTimeout(r, 0)); }
+      setTimeout(() => { for (const cv of [...old.keys(), ...temp]) if (!Object.values(S).includes(cv)) cv.width = cv.height = 0; temp.length = 0; }, 8000); // 飛んでいる途中の絵が使い終わってから手放す
+    },
     load() {
       const S = this.S;
       for (const id in CROPS) { S[id] = make(100, 100, .72, CROPS[id]); S[id + '_g'] = make(72, 72, 1, c => c.drawImage(goldOf(id), 0, 0, 72, 72)); S['p_' + id] = planted(id, .72); S['pg_' + id] = planted(id, .72, true); S['pj_' + id] = make(100, 116, 1.5, c => { c.drawImage(planted(id, 1.5), 0, 0, 100, 116); face(c, 50, 68, .9); }); S['j_' + id] = make(100, 100, 1.5, c => { CROPS[id](c); face(c, 50, 60, .9, 'happy'); }); S['d_' + id] = glow(COLOR[id], 24); }

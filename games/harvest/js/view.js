@@ -2,8 +2,10 @@
 (function () {
   const TAU = Math.PI * 2, CART = { x: 1430, y: 118 }, R = (a = 1, b = 0) => b + Math.random() * (a - b);
   const V = { q: 1, shake: true, cv: null, day: null, flying: 0 };
-  let many0 = 1, W = 1600, H = 900, tall = false, c, Z = 1, vx = 0, vy = 0, k = 1, ox = 0, oy = 0, dpr = 1, bg, day, S, fly, dust, fx, txt, quake, cartJ, pend, gulp, conf, flare = 0, warm, clock, pile;
-  V.init = cv => { V.cv = cv; c = cv.getContext('2d'); S = Art.S; addEventListener('resize', V.size); V.size(); };
+  let view, many0 = 1, W = 1600, H = 900, tall = false, c, Z = 1, vx = 0, vy = 0, k = 1, ox = 0, oy = 0, dpr = 1, bg, day, S, fly, dust, fx, txt, quake, cartJ, pend, gulp, conf, flare = 0, warm, clock, pile;
+  V.init = cv => { V.cv = cv; c = cv.getContext('2d'); S = Art.S; addEventListener('resize', V.size); V.size();
+    // 別のアプリから戻ったときなど、画面の中身が失われていても描き直す
+    const back = () => { if (!document.hidden) V.size(); }; document.addEventListener('visibilitychange', back); addEventListener('pageshow', back); cv.addEventListener('contextrestored', back); };
   V.size = () => {
     const w = innerWidth, h = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2); if (w * h * dpr * dpr > 5e6) dpr = Math.sqrt(5e6 / (w * h)); dpr *= V.q;
     // 縦長のときは、画面の縦横比に合わせて世界の高さを決め、余白を作らない
@@ -12,7 +14,7 @@
     document.documentElement.style.setProperty('--fit', k);
   };
   V.world = (x, y) => [(x - ox) / k / Z + vx, (y - oy) / k / Z + vy];
-  V.land = (i, soil) => { const M = soil.M; bg = Art.land(i, Math.min(2, k * dpr * Z), soil, M.W, M.H); V.bgOf = i; };
+  V.land = (i, soil) => { const M = soil.M; view = tall ? { x: vx - 24, y: vy - 24, w: W / Z + 48, h: H / Z + 48 } : { x: 0, y: 0, w: M.W, h: M.H }; bg = Art.land(i, Math.min(2, k * dpr * Z), soil, M.W, M.H, bg, view); V.bgOf = i; }; // 1枚を使い回し、縦長では見える範囲だけ描く
   // 畑が狭いうちは寄って見せ、広がるほどカメラが引いていく
   function frameUp(d) {
     if (!tall) { Z = Math.max(1, Math.min(1.5, W / (d.x1 - d.x0 + 380), H / (d.y1 - d.y0 + 270))); vy = 0; }
@@ -101,7 +103,7 @@
     V.tx = ox * dpr + (quake > .3 ? R(quake, -quake) * k * dpr : 0); V.ty = oy * dpr + (quake > .3 ? R(quake, -quake) * k * dpr : 0);
     const L = Art.LAND[day.s]; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = L.sky[0]; c.fillRect(0, 0, w, h / 2); c.fillStyle = L.grass[1]; c.fillRect(0, h / 2, w, h / 2);
     if (ox > 1 && !tall) { const e = vx / W * bg.width, hh = bg.height / Z; c.drawImage(bg, e, 0, 4, hh, 0, oy * dpr, ox * dpr + 12, H * k * dpr); c.drawImage(bg, bg.width - e - 5, 0, 4, hh, w - ox * dpr - 12, oy * dpr, ox * dpr + 12, H * k * dpr); }
-    base(); if (tall) c.drawImage(bg, 0, 0, day.M.W, day.M.H); else c.drawImage(bg, vx / W * bg.width, 0, bg.width / Z, bg.height / Z, vx, 0, W / Z, H / Z);
+    base(); if (tall) c.drawImage(bg, view.x, view.y, view.w, view.h); else c.drawImage(bg, vx / W * bg.width, 0, bg.width / Z, bg.height / Z, vx, 0, W / Z, H / Z);
     const E = day.E, m = day.me, B = day.boss;
     // 雨の下はしっとり
     for (const r of day.rains) { c.fillStyle = 'rgba(40,70,140,.2)'; c.beginPath(); c.ellipse(r.x, r.y, r.r, r.r * .92, 0, 0, TAU); c.fill(); }
