@@ -142,18 +142,18 @@
     for (const x of [50, 130]) { f(c, EL(x, 100, 23), '#8a5a35', '#6b4327', { line: 4.4 }); f(c, EL(x, 100, 14), '#e8c48e', null, { line: 3 }); ln(c, `M${x} 86 V114 M${x - 14} 100 H${x + 14}`, '#8a5a35', 4); f(c, EL(x, 100, 4), '#6b4327', null, { line: 0 }); }
   }
   // 世界全体(1600×900)の背景。soil=畑の範囲
-  function land(i, k, soil) {
+  function land(i, k, soil, W = 1600, H = 900) {
     const L = LAND[i], r = rnd(77 + i * 13);
-    return make(1600, 900, k, c => {
-      let g = c.createLinearGradient(0, 0, 0, 190); g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]); c.fillStyle = g; c.fillRect(0, 0, 1600, 220);
-      c.globalAlpha = .9; for (let n = 0; n < 6; n++) { const x = r() * 1500, y = r() * 60 - 20; cloudSoft(c, x, y, .9 + r() * .8); } c.globalAlpha = 1;
-      c.fillStyle = L.hill[1]; c.beginPath(); c.moveTo(0, 220); for (let x = 0; x <= 1600; x += 20) c.lineTo(x, 116 + Math.sin(x / 150 + i) * 22 + Math.sin(x / 61) * 7); c.lineTo(1600, 220); c.fill();
-      c.fillStyle = L.hill[0]; c.beginPath(); c.moveTo(0, 220); for (let x = 0; x <= 1600; x += 20) c.lineTo(x, 142 + Math.sin(x / 210 + 2 + i) * 18); c.lineTo(1600, 220); c.fill();
-      for (let n = 0; n < 17; n++) { const x = 40 + n * 96 + r() * 40; if (x < 330 || x > 1290) continue; tree(c, x, 172 + r() * 8, .55 + r() * .3, L.tree, i); }
-      g = c.createLinearGradient(0, 160, 0, 900); g.addColorStop(0, L.grass[0]); g.addColorStop(1, L.grass[1]); c.fillStyle = g; c.beginPath(); c.moveTo(0, 176); for (let x = 0; x <= 1600; x += 40) c.lineTo(x, 168 + Math.sin(x / 120) * 4); c.lineTo(1600, 900); c.lineTo(0, 900); c.fill();
+    return make(W, H, k, c => {
+      let g = c.createLinearGradient(0, 0, 0, 190); g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]); c.fillStyle = g; c.fillRect(0, 0, W, 220);
+      c.globalAlpha = .9; for (let n = 0; n < 6; n++) { const x = r() * (W - 100), y = r() * 60 - 20; cloudSoft(c, x, y, .9 + r() * .8); } c.globalAlpha = 1;
+      c.fillStyle = L.hill[1]; c.beginPath(); c.moveTo(0, 220); for (let x = 0; x <= W; x += 20) c.lineTo(x, 116 + Math.sin(x / 150 + i) * 22 + Math.sin(x / 61) * 7); c.lineTo(W, 220); c.fill();
+      c.fillStyle = L.hill[0]; c.beginPath(); c.moveTo(0, 220); for (let x = 0; x <= W; x += 20) c.lineTo(x, 142 + Math.sin(x / 210 + 2 + i) * 18); c.lineTo(W, 220); c.fill();
+      for (let n = 0; n < 17; n++) { const x = 40 + n * 96 + r() * 40; if (x < 330 || x > W - (W > 1200 ? 310 : 0)) continue; tree(c, x, 172 + r() * 8, .55 + r() * .3, L.tree, i); }
+      g = c.createLinearGradient(0, 160, 0, H); g.addColorStop(0, L.grass[0]); g.addColorStop(1, L.grass[1]); c.fillStyle = g; c.beginPath(); c.moveTo(0, 176); for (let x = 0; x <= W; x += 40) c.lineTo(x, 168 + Math.sin(x / 120) * 4); c.lineTo(W, H); c.lineTo(0, H); c.fill();
       house(c, 190, 188, 1.05); tree(c, 60, 196, 1, L.tree, i); tree(c, 318, 190, .78, L.tree, i);
       // 草むら・花
-      for (let n = 0; n < 260; n++) { const x = r() * 1600, y = 205 + r() * 690; if (soil && x > soil.x0 - 34 && x < soil.x1 + 34 && y > soil.y0 - 26 && y < soil.y1 + 34) continue; if (n % 3) { ln(c, `M${x} ${y} q-2 -7 -5 -10 M${x} ${y} q0 -9 1 -13 M${x} ${y} q3 -7 6 -9`, L.grass[1], 2.6); } else { const q = L.flower[n % L.flower.length]; c.fillStyle = q; for (let a = 0; a < 5; a++) c.fill(EL(x + Math.cos(a * TAU / 5) * 4, y + Math.sin(a * TAU / 5) * 4, 3)); c.fillStyle = '#f7b52b'; c.fill(EL(x, y, 2.6)); } }
+      for (let n = 0; n < 260; n++) { const x = r() * W, y = 205 + r() * (H - 210); if (soil && x > soil.x0 - 34 && x < soil.x1 + 34 && y > soil.y0 - 26 && y < soil.y1 + 34) continue; if (n % 3) { ln(c, `M${x} ${y} q-2 -7 -5 -10 M${x} ${y} q0 -9 1 -13 M${x} ${y} q3 -7 6 -9`, L.grass[1], 2.6); } else { const q = L.flower[n % L.flower.length]; c.fillStyle = q; for (let a = 0; a < 5; a++) c.fill(EL(x + Math.cos(a * TAU / 5) * 4, y + Math.sin(a * TAU / 5) * 4, 3)); c.fillStyle = '#f7b52b'; c.fill(EL(x, y, 2.6)); } }
       if (soil) {
         const { x0, x1, y0, y1 } = soil, p = new Path2D(); p.roundRect(x0 - 14, y0 - 10, x1 - x0 + 28, y1 - y0 + 26, 20);
         c.fillStyle = 'rgba(60,40,20,.22)'; c.save(); c.translate(5, 9); c.fill(p); c.restore(); c.fillStyle = L.soil[0]; c.fill(p); c.save(); c.clip(p);

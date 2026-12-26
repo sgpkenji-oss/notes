@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>まるごと大収穫</title>
-<meta name="claude:search" content="農場の収穫をテーマにした2Dのインクリメンタルゲーム。マウスとWASDだけで農夫を動かし、鎌・動物・天気・品種・商売の5系統のスキルを育てて、野菜や果物を一気に収穫する。5つの畑の主を収穫すればクリアで、1回30分〜1時間ほど。クリア後は転生して、倍率とご利益を持ったまま強くてやり直せる。セーブスロットは5つ。絵本のような明るい絵柄。farm harvest incremental game, skill tree.">
+<meta name="claude:search" content="農場の収穫をテーマにした2Dのインクリメンタルゲーム。パソコンはマウスとWASD、スマホは縦持ち・指一本で農夫を動かし、鎌・動物・天気・品種・商売の5系統のスキルを育てて、野菜や果物を一気に収穫する。5つの畑の主を収穫すればクリアで、1回30分〜1時間ほど。クリア後は転生して、倍率とご利益を持ったまま強くてやり直せる。セーブスロットは5つ。絵本のような明るい絵柄。farm harvest incremental game, skill tree.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -32,7 +32,9 @@
     <button id="bMenu2" type="button">メニュー</button>
   </header>
   <div class="vines" id="vines"></div>
+  <div id="tabs" role="group" aria-label="枝"></div>
   <footer>
+    <div id="det"><div id="dt"></div><button id="bUp" type="button"></button></div>
     <div class="lands" id="lands"></div>
     <div class="go"><p id="hint"></p><div id="fc" title="今の力で一日戦ったとき、主をどこまで収穫できるか"><i id="fcB"></i><b id="fcT"></b><small id="fcS"></small></div><div><button id="bBoss" type="button" hidden>主に挑む</button><button id="bGo" type="button">畑へ出る</button></div></div>
   </footer>
@@ -42,7 +44,8 @@
 <section id="title">
   <div class="logo"><h1>まるごと大収穫</h1><p>一本の鎌から、画面いっぱいの大豊作へ。</p></div>
   <div class="panel">
-    <div class="how"><div><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>歩く</div><div><span class="mouse"></span>ねらう・押しっぱなしで刈る</div></div>
+    <div class="how mousey"><div><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span>歩く</div><div><span class="mouse"></span>ねらう・押しっぱなしで刈る</div></div>
+    <div class="how fingery"><div><span class="thumb"></span><div class="ph"><span>指一本ですべらせて歩く。</span><span>刈るのは自動</span></div></div></div>
     <div id="slots" role="group" aria-label="セーブスロット"></div>
     <div id="heir"></div>
     <div class="btns"><button id="bCont" type="button" hidden>つづきから</button><button id="bNew" type="button">はじめる</button><button id="bDel" type="button" hidden>消す</button></div>
@@ -51,12 +54,14 @@
   </div>
 </section>
 
+<div id="turn"><div><b>スマホを縦にしてください</b><p>縦持ち・指一本で遊べます。</p></div></div>
+
 <section id="menu" hidden><div class="panel">
   <h2>ひとやすみ</h2>
   <label for="vSe">効果音<input id="vSe" type="range" min="0" max="1" step="0.05"></label>
   <label for="vBg">音楽<input id="vBg" type="range" min="0" max="1" step="0.05"></label>
   <label for="oShake">画面のゆれ<input id="oShake" type="checkbox"></label>
-  <label for="oAuto">自動で鎌を振る（押さなくてよい）<input id="oAuto" type="checkbox"></label>
+  <label for="oAuto" class="mousey">自動で鎌を振る（押さなくてよい）<input id="oAuto" type="checkbox"></label>
   <div class="btns"><button id="bBack" type="button">つづける</button><button id="bQuit" type="button">タイトルへ</button></div>
   <p>スロット<span id="slotNo">1</span>に保存中。一日ごとに、このブラウザへ自動で保存されます。</p>
 </div></section>

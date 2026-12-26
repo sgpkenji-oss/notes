@@ -1,7 +1,7 @@
 // ゲーム本体（描画なし）。画面表示からも、Nodeの自動プレイからも同じものを使う。
 (function (root) {
   const D = typeof module !== 'undefined' ? require('./data.js') : root.D;
-  const { STAGES, TYPE_HP, TYPE_VAL, TYPE_W, COLS, ROWS, TILE, FX, FY } = D;
+  const { STAGES, TYPE_HP, TYPE_VAL, TYPE_W, TILE } = D;
   const TAU = Math.PI * 2;
 
   // re = { n: 転生回数, star: 残りの星, bl: { ご利益: 段階 }, keep: [引き継ぐ奥義] }
@@ -52,21 +52,21 @@
 
   class Day {
     constructor(G, stage, boss, opt = {}) {
-      this.G = G; this.s = stage; this.S = STAGES[stage]; this.hard = D.RE.hard(G.re.n, stage); this.E = effects(G); this.rnd = opt.rnd || Math.random; this.quiet = !!opt.quiet;
+      this.M = D.M; this.G = G; this.s = stage; this.S = STAGES[stage]; this.hard = D.RE.hard(G.re.n, stage); this.E = effects(G); this.rnd = opt.rnd || Math.random; this.quiet = !!opt.quiet;
       const E = this.E;
       this.t = 0; this.len = E.len + (boss ? 5 : 0); this.over = false; this.ev = []; this.later = [];
       this.held = G.gold; this.gold = 0; this.count = 0; this.got = {}; this.src = {}; this.popped = 0;
       this.combo = 100 * E.early; this.comboT = 3; this.maxCombo = 0; this.gauge = 0; this.lots = 0; this.fever = 0; this.fevers = 0; this.flashAt = 0;
       this.season = this.S.crops[Math.floor(this.rnd() * 4)];
-      const [c, r] = E.plots; this.c0 = (COLS - c) / 2; this.r0 = 0; this.c1 = this.c0 + c; this.r1 = this.r0 + r;
-      this.x0 = FX + this.c0 * TILE; this.x1 = FX + this.c1 * TILE; this.y0 = FY + this.r0 * TILE; this.y1 = FY + this.r1 * TILE;
+      const [c, r] = E.plots; this.c0 = (this.M.COLS - c) / 2; this.r0 = 0; this.c1 = this.c0 + c; this.r1 = this.r0 + r;
+      this.x0 = this.M.FX + this.c0 * TILE; this.x1 = this.M.FX + this.c1 * TILE; this.y0 = this.M.FY + this.r0 * TILE; this.y1 = this.M.FY + this.r1 * TILE;
       this.cx = (this.x0 + this.x1) / 2; this.cy = (this.y0 + this.y1) / 2;
       this.boss = boss ? { x: this.cx, y: this.cy, r: 118, max: this.S.bossHp * this.hard, hp: this.S.bossHp * this.hard * G.bossLeft[stage], start: this.S.bossHp * this.hard * G.bossLeft[stage], a: 0, at: 4, hurt: 0, down: false } : null;
-      this.grid = new Array(COLS * ROWS).fill(null); this.plots = [];
+      this.grid = new Array(this.M.COLS * this.M.ROWS).fill(null); this.plots = [];
       for (let j = this.r0; j < this.r1; j++) for (let i = this.c0; i < this.c1; i++) {
-        const p = { x: FX + (i + .5) * TILE, y: FY + (j + .5) * TILE, g: 1, k: 0, hp: 1, mhp: 1, gold: false, jumbo: false, hurt: 0, age: 9 };
+        const p = { x: this.M.FX + (i + .5) * TILE, y: this.M.FY + (j + .5) * TILE, g: 1, k: 0, hp: 1, mhp: 1, gold: false, jumbo: false, hurt: 0, age: 9 };
         if (this.boss && Math.hypot(p.x - this.boss.x, p.y - this.boss.y) < this.boss.r + 8) continue;
-        this.sow(p); p.g = 1; this.grid[j * COLS + i] = p; this.plots.push(p);
+        this.sow(p); p.g = 1; this.grid[j * this.M.COLS + i] = p; this.plots.push(p);
       }
       this.need = this.plots.length * 3.2;
       this.me = { x: this.cx, y: this.boss ? this.y1 - 20 : this.cy, dir: 1, a: 0, cd: 0, n: 0, sw: 0, walk: 0, feet: 0 };
@@ -135,29 +135,29 @@
     }
     area(x, y, r, dmg, src, crit) {
       let n = 0;
-      const a = Math.max(0, Math.floor((x - r - FX) / TILE)), b = Math.min(COLS - 1, Math.floor((x + r - FX) / TILE));
-      const c = Math.max(0, Math.floor((y - r - FY) / TILE)), d = Math.min(ROWS - 1, Math.floor((y + r - FY) / TILE));
+      const a = Math.max(0, Math.floor((x - r - this.M.FX) / TILE)), b = Math.min(this.M.COLS - 1, Math.floor((x + r - this.M.FX) / TILE));
+      const c = Math.max(0, Math.floor((y - r - this.M.FY) / TILE)), d = Math.min(this.M.ROWS - 1, Math.floor((y + r - this.M.FY) / TILE));
       for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) {
-        const p = this.grid[j * COLS + i]; if (!p || p.g < 1) continue;
+        const p = this.grid[j * this.M.COLS + i]; if (!p || p.g < 1) continue;
         const dx = p.x - x, dy = p.y - y; if (dx * dx + dy * dy <= r * r && this.hit(p, dmg, src, crit)) n++;
       }
       const B = this.boss; if (B && !B.down && Math.hypot(B.x - x, B.y - y) < B.r + r) this.hurtBoss(dmg * (src === 'b' ? .35 : 1.5), src, x, y);
       return n;
     }
     rect(x0, x1, y0, y1, dmg, src) {
-      const a = Math.max(0, Math.floor((x0 - FX) / TILE)), b = Math.min(COLS - 1, Math.floor((x1 - FX) / TILE));
-      const c = Math.max(0, Math.floor((y0 - FY) / TILE)), d = Math.min(ROWS - 1, Math.floor((y1 - FY) / TILE));
-      for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const p = this.grid[j * COLS + i]; if (p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) this.hit(p, dmg, src); }
+      const a = Math.max(0, Math.floor((x0 - this.M.FX) / TILE)), b = Math.min(this.M.COLS - 1, Math.floor((x1 - this.M.FX) / TILE));
+      const c = Math.max(0, Math.floor((y0 - this.M.FY) / TILE)), d = Math.min(this.M.ROWS - 1, Math.floor((y1 - this.M.FY) / TILE));
+      for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const p = this.grid[j * this.M.COLS + i]; if (p && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) this.hit(p, dmg, src); }
       const B = this.boss; if (B && !B.down && x0 < B.x + B.r && x1 > B.x - B.r && y0 < B.y + B.r && y1 > B.y - B.r) this.hurtBoss(dmg * 1.5, src, Math.max(x0, Math.min(x1, B.x)), Math.max(y0, Math.min(y1, B.y)));
     }
     swingAt(x, y, a, ghost) {
       const E = this.E, m = this.me, wheel = E.wheel && m.n % E.wheelEvery === 0, crit = this.rnd() < E.crit;
       const r = E.reach * (wheel ? E.wheelR : 1) * (crit ? 1.3 : 1), dmg = E.ph * (wheel ? E.wheelDmg : 1) * (crit ? D.F.critDmg : 1), half = wheel ? Math.PI : 1.25;
       this.emit('swing', { x, y, a, r, wheel, crit, ghost });
-      const c0 = Math.max(0, Math.floor((x - r - FX) / TILE)), c1 = Math.min(COLS - 1, Math.floor((x + r - FX) / TILE));
-      const r0 = Math.max(0, Math.floor((y - r - FY) / TILE)), r1 = Math.min(ROWS - 1, Math.floor((y + r - FY) / TILE));
+      const c0 = Math.max(0, Math.floor((x - r - this.M.FX) / TILE)), c1 = Math.min(this.M.COLS - 1, Math.floor((x + r - this.M.FX) / TILE));
+      const r0 = Math.max(0, Math.floor((y - r - this.M.FY) / TILE)), r1 = Math.min(this.M.ROWS - 1, Math.floor((y + r - this.M.FY) / TILE));
       for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) {
-        const p = this.grid[j * COLS + i]; if (!p || p.g < 1) continue;
+        const p = this.grid[j * this.M.COLS + i]; if (!p || p.g < 1) continue;
         const dx = p.x - x, dy = p.y - y, d2 = dx * dx + dy * dy; if (d2 > r * r) continue;
         let da = Math.abs(Math.atan2(dy, dx) - a) % TAU; if (da > Math.PI) da = TAU - da;
         if (da <= half || d2 < 900) this.hit(p, dmg, 'h', crit);
@@ -170,7 +170,7 @@
       }
       for (let i = 0; i < E.blades; i++) { const b = a + (i - (E.blades - 1) / 2) * .3; this.blades.push({ x, y, vx: Math.cos(b) * 860, vy: Math.sin(b) * 860, a: b, left: E.bladeLen, r: 40 + E.reach * .16, dmg: E.ph * E.bladeDmg, seen: new Set() }); }
     }
-    flashCut() { const m = this.me, h = 96; this.emit('flash', { y: m.y, h }); this.rect(this.x0 - 1, this.x1 + 1, m.y - h, m.y + h, this.E.ph * 8, 'h'); }
+    flashCut() { const m = this.me, h = 96 * this.M.long; this.emit('flash', { y: m.y, h }); this.rect(this.x0 - 1, this.x1 + 1, m.y - h, m.y + h, this.E.ph * 8, 'h'); }
     ripeNear(x, y, tries, max) {
       let best = null, bd = max || 1e9;
       for (let i = 0; i < tries; i++) { const p = this.plots[Math.floor(this.rnd() * this.plots.length)]; if (p.g < 1) continue; const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
@@ -180,9 +180,9 @@
       const E = this.E, pts = [], seen = new Set(), dmg = E.pw * k; let cx = x, cy = y; const kills = [];
       const B = this.boss; if (B && !B.down && Math.hypot(B.x - x, B.y - y) < B.r + 110) { this.hurtBoss(dmg * 5 * Math.min(4, jumps / 3), 'w', B.x, B.y - 30); }
       for (let n = 0; n <= jumps; n++) {
-        let best = null, bd = 105 * 105; const gi = Math.floor((cx - FX) / TILE), gj = Math.floor((cy - FY) / TILE);
-        for (let j = Math.max(0, gj - 2); j <= Math.min(ROWS - 1, gj + 2); j++) for (let i = Math.max(0, gi - 2); i <= Math.min(COLS - 1, gi + 2); i++) {
-          const p = this.grid[j * COLS + i]; if (!p || p.g < 1 || seen.has(p)) continue;
+        let best = null, bd = 105 * 105; const gi = Math.floor((cx - this.M.FX) / TILE), gj = Math.floor((cy - this.M.FY) / TILE);
+        for (let j = Math.max(0, gj - 2); j <= Math.min(this.M.ROWS - 1, gj + 2); j++) for (let i = Math.max(0, gi - 2); i <= Math.min(this.M.COLS - 1, gi + 2); i++) {
+          const p = this.grid[j * this.M.COLS + i]; if (!p || p.g < 1 || seen.has(p)) continue;
           const d = (p.x - cx) ** 2 + (p.y - cy) ** 2; if (d < bd) { bd = d; best = p; }
         }
         if (!best) break; seen.add(best); pts.push([best.x, best.y]); cx = best.x; cy = best.y;
@@ -194,6 +194,20 @@
     starFall(x, y, big) {
       const E = this.E, r = E.starR * (big ? 1 : .6), fall = big ? .6 : .45; this.emit('star', { x, y, r, big, life: fall });
       this.after(fall, () => { this.emit('boom', { x, y, r, big }); this.area(x, y, r, E.pw * (big ? 12 : 5), 'w'); });
+    }
+    // 指だけで遊ぶとき用: いちばん多く刈れる向きを選ぶ。主に届くなら主へ。何も届かないなら進む向き
+    autoAim(q) {
+      const m = this.me, E = this.E, B = this.boss, r = E.reach, N = 16, s = new Array(N).fill(0), M = this.M;
+      if (B && !B.down && Math.hypot(B.x - m.x, B.y - m.y) < B.r + r) { q.mx = B.x; q.my = B.y; q.swing = true; return; }
+      const c0 = Math.max(0, Math.floor((m.x - r - M.FX) / TILE)), c1 = Math.min(M.COLS - 1, Math.floor((m.x + r - M.FX) / TILE)), r0 = Math.max(0, Math.floor((m.y - r - M.FY) / TILE)), r1 = Math.min(M.ROWS - 1, Math.floor((m.y + r - M.FY) / TILE));
+      for (let j = r0; j <= r1; j++) for (let i = c0; i <= c1; i++) {
+        const p = this.grid[j * M.COLS + i]; if (!p || p.g < 1) continue; const dx = p.x - m.x, dy = p.y - m.y; if (dx * dx + dy * dy > r * r) continue;
+        const a = Math.atan2(dy, dx), v = (1 + .3 * p.k) * (p.gold ? 4 : 1) * (p.jumbo ? 6 : 1) * (1 + .5 * (1 - p.hp / p.mhp));
+        for (let n = 0; n < N; n++) { let d = Math.abs(a - n * TAU / N) % TAU; if (d > Math.PI) d = TAU - d; if (d < 1.25) s[n] += v * (1.2 - d * .3); }
+      }
+      const go = q.dx || q.dy ? Math.atan2(q.dy, q.dx) : null, now = ((Math.round(m.a / TAU * N) % N) + N) % N; let best = -1, bv = 0;
+      for (let n = 0; n < N; n++) { const v = s[n] * (n === now ? 1.12 : 1) * (go === null ? 1 : 1 + .15 * Math.cos(n * TAU / N - go)); if (v > bv) { bv = v; best = n; } }
+      const a = best >= 0 ? best * TAU / N : go === null ? m.a : go; q.mx = m.x + Math.cos(a) * r; q.my = m.y + Math.sin(a) * r; q.swing = best >= 0 || E.blades > 0;
     }
     spot() { const B = this.boss; if (B && !B.down && this.rnd() < .5) return { x: B.x + (this.rnd() - .5) * 60, y: B.y + (this.rnd() - .5) * 60 }; return this.ripeNear(this.cx, this.cy, 4) || { x: this.cx, y: this.cy }; }
 
@@ -228,8 +242,8 @@
       }
       for (const b of this.blades) {
         b.x += b.vx * dt; b.y += b.vy * dt; b.left -= 860 * dt;
-        const a = Math.max(0, Math.floor((b.x - b.r - FX) / TILE)), z = Math.min(COLS - 1, Math.floor((b.x + b.r - FX) / TILE)), c = Math.max(0, Math.floor((b.y - b.r - FY) / TILE)), d = Math.min(ROWS - 1, Math.floor((b.y + b.r - FY) / TILE));
-        for (let j = c; j <= d; j++) for (let i = a; i <= z; i++) { const p = this.grid[j * COLS + i]; if (p && p.g >= 1 && !b.seen.has(p) && (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < b.r * b.r) { b.seen.add(p); this.hit(p, b.dmg, 'h'); } }
+        const a = Math.max(0, Math.floor((b.x - b.r - this.M.FX) / TILE)), z = Math.min(this.M.COLS - 1, Math.floor((b.x + b.r - this.M.FX) / TILE)), c = Math.max(0, Math.floor((b.y - b.r - this.M.FY) / TILE)), d = Math.min(this.M.ROWS - 1, Math.floor((b.y + b.r - this.M.FY) / TILE));
+        for (let j = c; j <= d; j++) for (let i = a; i <= z; i++) { const p = this.grid[j * this.M.COLS + i]; if (p && p.g >= 1 && !b.seen.has(p) && (p.x - b.x) ** 2 + (p.y - b.y) ** 2 < b.r * b.r) { b.seen.add(p); this.hit(p, b.dmg, 'h'); } }
         if (B && !B.down && !b.seen.has(B) && Math.hypot(B.x - b.x, B.y - b.y) < B.r) { b.seen.add(B); this.hurtBoss(b.dmg * 3, 'h', b.x, b.y); }
       }
       if (this.blades.length) this.blades = this.blades.filter(b => b.left > 0);
@@ -252,11 +266,11 @@
         if (T.x > this.x1 + 50 || T.x < this.x0 - 50) { T.dir *= -1; T.x = Math.max(this.x0 - 49, Math.min(this.x1 + 49, T.x)); T.y += hw * 2; if (T.y > this.y1 + hw * .5) T.y = this.y0 + hw * .8; else if (T.y > this.y1 - hw * .6) T.y = this.y1 - hw * .8; }
       }
       const C = this.comb;
-      if (C) { C.y += C.dir * 130 * E.fspd * dt; C.cd -= dt; if (C.cd <= 0) { C.cd = .1; this.rect(this.x0 - 1, this.x1 + 1, C.y - 24, C.y + 24, E.pf * 1.6, 'f'); } if (C.y > this.y1 + 20) C.dir = -1; if (C.y < this.y0 - 20) C.dir = 1; }
+      if (C) { C.y += C.dir * 130 * this.M.long * E.fspd * dt; C.cd -= dt; if (C.cd <= 0) { C.cd = .1; this.rect(this.x0 - 1, this.x1 + 1, C.y - 24, C.y + 24, E.pf * 1.6, 'f'); } if (C.y > this.y1 + 20) C.dir = -1; if (C.y < this.y0 - 20) C.dir = 1; }
       const cd = this.cd;
       if (E.moles && (cd.mole -= dt) <= 0) { cd.mole = 2.6 * E.half / E.fspd; for (let i = 0; i < E.moles; i++) this.after(i * .09, () => { const { x, y } = this.spot(), r = E.moleR; this.emit('mole', { x, y, r }); this.after(.16, () => this.area(x, y, r, E.pf * 7, 'f')); }); }
       if (E.cows && (cd.cow -= dt) <= 0) {
-        cd.cow = 10 * E.half; const dir = this.rnd() < .5 ? 1 : -1, n = E.cows; this.emit('cows', { dir });
+        cd.cow = 10 * E.half; const dir = this.rnd() < .5 ? 1 : -1, n = Math.round(E.cows * this.M.long); this.emit('cows', { dir });
         for (let i = 0; i < n; i++) this.cows.push({ x: (dir > 0 ? this.x0 - 80 : this.x1 + 80) - dir * (i === n >> 1 ? -60 : this.rnd() * 420), big: i === n >> 1, y: this.y0 + (i + .5) / n * (this.y1 - this.y0) + (this.rnd() - .5) * 20, dir, cd: 0 });
       }
       for (const c of this.cows) { c.x += c.dir * 560 * dt; c.cd -= dt; if (c.cd <= 0) { c.cd = .08; this.area(c.x, c.y, c.big ? 100 : 48, E.pf * (c.big ? 7 : 3), 'f'); } }

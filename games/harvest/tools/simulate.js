@@ -13,12 +13,12 @@ function playDay(G, stage, boss, skill, rnd, dt = 1 / 30) {
       if (B && !B.down && (rnd() < .5 + .5 * skill)) { const a = skill > .5 ? B.a : B.a + (rnd() - .5) * 4; tx = B.x + Math.cos(a) * (B.r + 25); ty = B.y + Math.sin(a) * (B.r + 25); inp.mx = B.x; inp.my = B.y; }
       else {
         let best = -1; const n = 4 + Math.round(20 * skill);
-        for (let i = 0; i < n; i++) { const p = d.plots[Math.floor(rnd() * d.plots.length)]; let s = 0; for (let k = 0; k < 10; k++) { const c = Math.floor((p.x - D.FX) / D.TILE) + (k % 4) - 1, r = Math.floor((p.y - D.FY) / D.TILE) + Math.floor(k / 4) - 1, q = d.grid[r * D.COLS + c]; if (q && q.g >= 1) s += D.TYPE_VAL[q.k] * (q.gold ? 5 : 1); } s /= 1 + Math.hypot(p.x - m.x, p.y - m.y) / (120 + 200 * skill); if (s > best) { best = s; tx = p.x; ty = p.y; } }
+        for (let i = 0; i < n; i++) { const p = d.plots[Math.floor(rnd() * d.plots.length)]; let s = 0; for (let k = 0; k < 10; k++) { const c = Math.floor((p.x - d.M.FX) / D.TILE) + (k % 4) - 1, r = Math.floor((p.y - d.M.FY) / D.TILE) + Math.floor(k / 4) - 1, q = d.grid[r * d.M.COLS + c]; if (q && q.g >= 1) s += D.TYPE_VAL[q.k] * (q.gold ? 5 : 1); } s /= 1 + Math.hypot(p.x - m.x, p.y - m.y) / (120 + 200 * skill); if (s > best) { best = s; tx = p.x; ty = p.y; } }
         inp.mx = tx; inp.my = ty;
       }
     }
     const ex = tx - m.x, ey = ty - m.y, L = Math.hypot(ex, ey), stop = d.boss ? 4 : 34;
-    inp.dx = L > stop && !idle ? ex / L : 0; inp.dy = L > stop && !idle ? ey / L : 0; inp.swing = !idle;
+    inp.dx = L > stop && !idle ? ex / L : 0; inp.dy = L > stop && !idle ? ey / L : 0; inp.swing = !idle; if (D.M === D.SHAPES.tall && !idle) d.autoAim(inp); // スマホは向きを自動でねらう
     d.step(dt, inp);
   }
   return d;

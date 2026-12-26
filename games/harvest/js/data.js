@@ -140,10 +140,16 @@
   ];
   const blessCost = (b, l) => b.base + l;
 
-  const COLS = 34, ROWS = 16, TILE = 40, FX = 120, FY = 200; // 畑の左上
-  function plotSize(l) { return [Math.min(COLS, 14 + 2 * l), Math.min(ROWS, 8 + l - (l > 8 ? l - 8 : 0))]; }
+  const TILE = 40;
+  // 畑の形。wide=横長(パソコン)、tall=縦長(スマホ)。FX,FYは畑の左上。株数はほぼ同じ。long: 横に走る・横に切るものを、縦長でも同じ割合に当てるための倍率
+  const TALL = [[8, 14], [10, 14], [10, 18], [12, 18], [12, 22], [14, 22], [14, 26], [16, 26], [18, 26], [20, 26], [20, 27]];
+  const SHAPES = {
+    wide: { COLS: 34, ROWS: 16, FX: 120, FY: 200, W: 1600, H: 900, long: 1, size: l => [Math.min(34, 14 + 2 * l), Math.min(16, 8 + l)] },
+    tall: { COLS: 20, ROWS: 27, FX: 100, FY: 200, W: 1000, H: 1800, long: 1.7, size: l => TALL[Math.min(10, l)] },
+  };
+  const plotSize = l => D.M.size(l);
 
-  const D = { EARLY, F, RE, BLESS, blessCost, starsFor, STAGES, TYPE_HP, TYPE_VAL, TYPE_W, CROP_NAME, BRANCHES, ROW_NEED, SKILLS, ARTS, ART_NEED, HEIR, COLS, ROWS, TILE, FX, FY, W: 1600, H: 900, plotSize,
+  const D = { EARLY, F, RE, BLESS, blessCost, starsFor, STAGES, TYPE_HP, TYPE_VAL, TYPE_W, CROP_NAME, BRANCHES, ROW_NEED, SKILLS, ARTS, ART_NEED, HEIR, TILE, SHAPES, M: SHAPES.wide, use(name) { D.M = SHAPES[name]; }, plotSize,
     SK: Object.fromEntries(SKILLS.map(s => [s.id, s])) };
   if (typeof module !== 'undefined') module.exports = D; else root.D = D;
 })(this);
