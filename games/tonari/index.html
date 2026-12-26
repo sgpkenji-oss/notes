@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>となりで大収穫</title>
+<meta name="claude:search" content="攻めてくる野菜や果物を収穫して納屋を守る、2Dのタワーディフェンスゲーム。にわとり・みつばち・もぐらなど8種類の仲間を道ばたに置き、隣どうしにすると性質がまざって新しい攻撃になる。全5面、20〜60wave。パソコンはマウス、スマホは縦持ち・指一本。絵本のような明るい絵柄。「まるごと大収穫」と同じ世界の別のゲーム。farm tower defense game, harvest vegetables, unit combos.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="畑。仲間を置いて野菜を収穫する"></canvas>
+
+<div id="hud" hidden>
+  <div class="chips">
+    <span class="chip" title="納屋のとびら。0になると負け"><i class="ic" data-ic="door"></i><b id="hDoor">100</b></span>
+    <span class="chip"><i class="ic" data-ic="coin"></i><b id="hGold">0</b></span>
+    <span class="chip wave"><b id="hWave">0/20</b><small>wave</small></span>
+  </div>
+  <div class="reap"><span>収穫 <b id="hN">0</b></span><span id="hRate"></span></div>
+  <div class="ctl"><button id="bSpeed" type="button" aria-label="速さ">×1</button><button id="bPause" type="button" aria-label="一時停止"><i class="pz"></i></button><button id="bMenu" type="button" aria-label="メニュー"><i class="mn"></i></button></div>
+</div>
+
+<section id="dock" hidden>
+  <div id="shop"><div id="info"><p id="tip"></p><button id="bGo" type="button">はじめる</button></div><div id="units"></div></div>
+  <div id="panel" hidden></div>
+</section>
+
+<div id="toast" hidden role="status"></div>
+<div id="found" hidden role="status"></div>
+<div id="held" hidden><b>一時停止中</b><span>止めたままでも、置いたり動かしたりできます</span></div>
+
+<section id="title">
+  <div class="logo"><h1>となりで大収穫</h1><p>隣に置いた相棒しだいで、推しが主役になる。</p></div>
+  <button id="bPlay" type="button">はじめる</button>
+  <p class="from">「まるごと大収穫」と同じ世界の、別のゲーム</p>
+</section>
+
+<section id="home" hidden>
+  <header><h2>どの畑を守る？</h2><span class="chip"><i class="ic" data-ic="seed"></i><b id="hSeed">0</b><small>たね</small></span></header>
+  <nav id="tabs"><button type="button" data-t="stages">面</button><button type="button" data-t="book">図鑑</button><button type="button" data-t="shelf">たねの棚</button></nav>
+  <div id="page"></div>
+</section>
+
+<section id="menu" class="veil" hidden><div class="card">
+  <h2>ひとやすみ</h2>
+  <label for="vSe">効果音<input id="vSe" type="range" min="0" max="1" step="0.05"></label>
+  <label for="vBg">音楽<input id="vBg" type="range" min="0" max="1" step="0.05"></label>
+  <label for="oShake">画面のゆれ<input id="oShake" type="checkbox"></label>
+  <label for="oAuto">次のwaveを自動で始める<input id="oAuto" type="checkbox"></label>
+  <div class="btns"><button id="bBack" type="button">つづける</button><button id="bHome" type="button">中断して戻る</button><button id="bQuit" type="button">あきらめる</button></div>
+  <p id="menuNote">戦いは自動で保存されています。中断しても続きから遊べます。</p>
+</div></section>
+
+<section id="end" class="veil" hidden><div class="card" id="endBox"></div></section>
+<div id="turn"><div><b>スマホを縦にしてください</b><p>縦持ち・指一本で遊べます。</p></div></div>
+
+<script src="js/data.js"></script>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/view.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
