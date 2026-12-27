@@ -1,7 +1,7 @@
 // ゲーム本体。描画はしない（自動プレイの測定と共用）。座標はすべて縦長の 720×960。
 (function (root) {
   const D = typeof module !== 'undefined' ? require('./data.js') : root.D;
-  const { CELL, COLS, ROWS, UNITS, PROPS, P, MIX, UP, CROPS, RULE } = D;
+  const { CELL, COLS, ROWS, UNITS, P, GIVE, TWIN, BOUNCE, UP, CROPS, RULE } = D;
   const seeded = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
   // 道: 折れ線を「進んだ距離 → 座標」に直す
@@ -24,13 +24,15 @@
     const N = Math.min(1300, S.n[0] * S.n[1] ** (w - 1)), hp = S.hp[0] * S.hp[1] ** (w - 1) * 1.04 ** over, // 数には上限をつけ、終わりなしの大群は丈夫さで手ごわくする
       dur = S.dur[0] + (S.dur[1] - S.dur[0]) * Math.min(1, w / S.waves);
     const open = Object.entries(S.intro).filter(([, a]) => a <= w).sort((a, b) => a[1] - b[1]), fresh = open.filter(([, a]) => a === w).map(e => e[0]);
-    const pick = () => open[Math.min(open.length - 1, Math.floor((1 - rnd() ** 1.6) * open.length))][0], g = [];
+    const g = [], used = new Set(); if (S.script && w <= S.waves) return { w, hp, groups: S.script[w - 1].map(([t, n, at, len]) => ({ t, n, at, gap: len / n })), fresh, last, rush: !last && w % 5 === 0 };
+    // 同じ備えで済まないよう、1つのwaveには性格の違う野菜（かたい・葉・速い・群れ・丈夫・もぐる）を選ぶ
+    const pick = () => { const o = open.filter(([t]) => !used.has(CROPS[t].kind)), q = o.length ? o : open, t = q[Math.min(q.length - 1, Math.floor((1 - rnd() ** 1.5) * q.length))][0]; used.add(CROPS[t].kind); return t; }; if (fresh[0]) used.add(CROPS[fresh[0]].kind);
     // 1つのwaveの収穫数は、はじけた粒も数えてほぼ N。主役の野菜を先に決め、残りを小さい野菜の群れで埋めるので、進むほど必ずにぎやかになる
     let left = N; const worth = t => 1 + (CROPS[t].kids ? CROPS[t].kids[1] : 0);
     const add = (t, share, at, len) => { const n = Math.max(1, Math.round(Math.min(N * share / CROPS[t].size, N * share / worth(t)))); g.push({ t, n, at, gap: len / n }); left -= n * worth(t); };
-    const small = open.filter(([t]) => CROPS[t].size <= 1.6).map(e => e[0]);
+    const small = open.filter(([t]) => CROPS[t].size <= 1.7 && CROPS[t].kind !== 'fast').map(e => e[0]);
     if (last) { open.slice(-5).forEach((e, i) => add(e[0], .4, i * dur / 6, dur * .5)); g.push({ t: 'boss', n: 1, at: dur * .35, gap: 1 }); }
-    else if (w % 5 === 0) add(fresh[0] || pick(), 1.7, 0, dur * .72); // 5の倍数は、1種類の大群
+    else if (w % 5 === 0) { add(fresh[0] || pick(), 1.5, 0, dur * .72); add(pick(), .35, dur * .3, dur * .5); } // 5の倍数は大群
     else if (fresh.length) { add(fresh[0], .75, 0, dur * .8); add(pick(), .5, dur * .3, dur * .6); }
     else { add(pick(), .5, 0, dur * .6); add(pick(), .45, dur * .25, dur * .6); if (w > 4) add(pick(), .4, dur * .55, dur * .45); }
     if (left >= 1) { const n = Math.round(left), t = small[Math.floor(rnd() * small.length)]; g.push({ t, n, at: dur * .1, gap: dur * .85 / n }); }
@@ -52,7 +54,7 @@
     price(k) { return Math.round(UNITS[k].cost * UP.same ** this.units.filter(u => u.k === k).length); }
     place(k, c, r) {
       const cost = this.price(k); if (this.gold < cost || !this.can(c, r) || this.at(c, r)) return null; this.gold -= cost;
-      const u = { id: this.nid++, k, c, r, x: (c + .5) * CELL, y: (r + .5) * CELL, a: 0, b: 0, mate: 0, cd: .3, spent: cost, n: 0, aim: 0, face: 1, bn: 0, bt: 0, hitT: 0 };
+      const u = { id: this.nid++, k, c, r, x: (c + .5) * CELL, y: (r + .5) * CELL, a: 0, b: 0, mate: 0, cd: .3, spent: cost, n: 0, aim: UNITS[k].aim || 0, face: 1, bn: 0, bt: 0, hitT: 0 };
       this.units.push(u); this.seek(u); this.restat(); this.emit('place', { u }); return u;
     }
     unit(id) { return id ? this.units.find(u => u.id === id) : null; }
@@ -64,37 +66,41 @@
     link(u, v) { const a = this.part(u), b = this.part(v); u.mate = v.id; v.mate = u.id; if (a && a !== v) this.seek(a); if (b && b !== u) this.seek(b); this.restat(); this.emit('link', { u, v }); }
     move(u, c, r) {
       if (!this.can(c, r) || (u.c === c && u.r === r)) return false; const o = this.at(c, r), old = [u.c, u.r];
-      const put = (z, c, r) => { z.c = c; z.r = r; z.x = (c + .5) * CELL; z.y = (r + .5) * CELL; z.cd = Math.max(z.cd, .35); }; put(u, c, r); if (o) put(o, ...old);
+      const put = (z, c, r) => { z.c = c; z.r = r; z.x = (c + .5) * CELL; z.y = (r + .5) * CELL; z.cd = Math.max(z.cd, UP.rest); }; put(u, c, r); if (o) put(o, ...old);
       for (const z of o ? [u, o] : [u]) { const m = this.unit(z.mate); if (m && Math.abs(m.c - z.c) + Math.abs(m.r - z.r) !== 1) this.part(z); }
       for (const z of this.units) if (z === u || !z.mate) this.seek(z); this.restat(); this.emit('move', { u }); return true;
     }
     sell(u) { const v = this.part(u); this.gold += Math.floor(u.spent * UP.refund); this.units.splice(this.units.indexOf(u), 1); if (v) this.seek(v); this.restat(); this.emit('sell', { u }); }
-    upCost(u, b) { const l = u[b]; return l >= 4 ? 0 : Math.round(UNITS[u.k].cost * UP[b === 'a' ? 'costA' : 'costB'][l]); }
+    upCost(u, b) { const l = u[b]; return l >= 4 ? 0 : Math.round(UNITS[u.k].cost * UP.cost[l]); }
     canUp(u, b) { const l = u[b], o = u[b === 'a' ? 'b' : 'a']; return l < 4 && !(l >= UP.cross && o > UP.cross); }
     upgrade(u, b) { const c = this.upCost(u, b); if (!this.canUp(u, b) || this.gold < c) return false; this.gold -= c; u.spent += c; u[b]++; this.restat(); this.emit('up', { u, b }); return true; }
 
     // 今の強さをまとめて計算しておく
-    stat(u, a = u.a, b = u.b) { const T = UNITS[u.k]; return { cap: T.cap[a], range: T.range * UP.A.range[a], area: T.area * UP.A.area[a], dmg: T.dmg * UP.A.dmg[a] * UP.B.dmg[b] * this.pm.dmg, rate: T.rate * UP.B.rate[b] * this.pm.rate, prop: UP.B.prop[b] * D.permaMul(this.perma, u.k), hop: 2 + (a >> 1), a, b }; }
-    restat() { for (const u of this.units) u.st = this.stat(u); for (const u of this.units) { const m = this.noMix ? null : this.unit(u.mate), k = UNITS[u.k].prop, pr = {}; if (!m) pr[k] = u.st.prop * MIX.solo; else if (m.k === u.k) pr[k] = (u.st.prop + m.st.prop) / 2 * MIX.same; else { pr[k] = u.st.prop * MIX.own; pr[UNITS[m.k].prop] = m.st.prop * MIX.mate; } u.pr = pr; } }
+    stat(u, a = u.a, b = u.b) {
+      const T = UNITS[u.k], m = q => (T.A[q] ? T.A[q][a] : 1) * (T.B[q] ? T.B[q][b] : 1), add = (T.A.cap ? T.A.cap[a] : 0) + (T.B.cap ? T.B.cap[b] : 0), pp = D.permaMul(this.perma, u.k);
+      return { cap: T.cap + add, range: T.range * m('range'), area: T.area * m('area'), dmg: T.dmg * m('dmg') * this.pm.dmg, rate: T.rate * m('rate') * this.pm.rate, life: 2.4 * m('life'), own: T.own * m('own') * pp, give: GIVE[a + b] * m('give') * pp, a, b };
+    }
+    // 自分の性質（使える仲間だけ）に、手をつないだ相棒の力を足す
+    restat() { for (const u of this.units) u.st = this.stat(u); for (const u of this.units) { const m = this.noMix ? null : this.unit(u.mate), pr = {}; if (u.st.own) pr[UNITS[u.k].prop] = u.st.own; if (m) { const q = UNITS[m.k].prop; pr[q] = (pr[q] || 0) + m.st.give * (m.k === u.k ? TWIN : 1); } u.pr = pr; } }
 
     // ---- 波 ----
     start() { if (this.state !== 'ready' && this.state !== 'rest') return; this.w++; this.wave = waveOf(this.si, this.w); this.waveT = 0; this.tail = 0; this.state = 'wave'; this.q = this.wave.groups.map((g, i) => ({ ...g, i, left: g.n, next: g.at })); this.emit('wave', { w: this.w, wave: this.wave }); }
     spawn(t, path, s, hpk, off) {
-      const T = CROPS[t], e = { id: this.nid++, t, p: path, s, hp: T.boss ? this.S.bossHp * (this.w > this.S.waves ? 1.04 ** (this.w - this.S.waves) : 1) : T.hp * hpk, sp: RULE.speed * T.sp * (.94 + this.rnd() * .12), off: off ?? (this.rnd() - .5) * 38, leaf: T.leaf ? Math.round(T.leaf * (1 + this.w * .015)) : 0, sl: 0, slT: 0, st: 0, stC: 0, kb: 0, mk: 0, mkT: 0, ck: 0, under: false, tm: this.rnd() * 3, x: 0, y: 0, dead: false, hit: 0, drip: 9, hk: hpk };
-      e.max = e.hp; this.locate(e); this.foes.push(e); return e;
+      const T = CROPS[t], e = { id: this.nid++, t, p: path, s, hp: T.boss ? this.S.bossHp * (this.w > this.S.waves ? 1.04 ** (this.w - this.S.waves) : 1) : T.hp * hpk, sp: RULE.speed * T.sp * (.94 + this.rnd() * .12), off: off ?? (this.rnd() - .5) * 38, leaf: T.leaf ? Math.round(T.leaf * (1 + this.w * .015)) : 0, sl: 0, slT: 0, st: 0, stC: 0, kb: 0, mk: 0, mkT: 0, arm: (T.arm || 0) * (T.boss ? 1 + this.w / 12 : hpk ** .5), arm0: 0, under: false, tm: this.rnd() * 3, x: 0, y: 0, dead: false, hit: 0, drip: 9, hk: hpk };
+      e.max = e.hp; e.arm0 = e.arm; this.locate(e); this.foes.push(e); return e;
     }
     locate(e) { const o = this.C.paths[e.p].at(e.s, this.tmp || (this.tmp = {})); e.x = o.x - o.dy * e.off; e.y = o.y + o.dx * e.off; e.dx = o.dx; e.dy = o.dy; }
 
     step(dt) {
       if (this.state === 'over' || this.state === 'clear') return; this.t += dt;
       if (this.state === 'rest') { this.rest -= dt; if (this.rest <= 0 && this.auto !== false) this.start(); }
-      if (this.state === 'wave') { this.waveT += dt; for (const g of this.q) while (g.left > 0 && this.waveT >= g.next) { g.left--; g.next += g.gap; this.spawn(g.t, g.t === 'boss' ? 0 : (g.n - g.left + g.i) % this.C.paths.length, g.t === 'boss' ? 0 : -this.rnd() * 20, this.wave.hp, g.t === 'boss' ? 0 : undefined); } }
+      if (this.state === 'wave') { this.waveT += dt; for (const g of this.q) while (g.left > 0 && this.waveT >= g.next) { const cl = CROPS[g.t].clump; g.left--; g.next += cl ? ((g.n - g.left) % cl ? .07 : g.gap * cl - .07 * (cl - 1)) : g.gap; this.spawn(g.t, g.t === 'boss' ? 0 : (g.n - g.left + g.i) % this.C.paths.length, g.t === 'boss' ? 0 : -this.rnd() * 20, this.wave.hp, g.t === 'boss' ? 0 : undefined); } }
       this.walk(dt); if (this.state === 'over') return;
       this.regrid(); this.act(dt); this.fly(dt);
       let n = 0; for (const e of this.foes) if (!e.dead) this.foes[n++] = e; this.foes.length = n;
       if (this.state === 'wave' && this.q.every(g => !g.left)) this.tail += dt; // 出そろってしばらくたつと、残っていても次の波が来る（最後の波だけは、すべて収穫するまで待つ）
       if (this.state === 'wave' && this.q.every(g => !g.left) && (!n || (this.tail > RULE.linger && (this.w < this.S.waves || this.endless)))) {
-        const b = RULE.waveBonus(this.w); this.gold += b; this.emit('waveend', { w: this.w, b });
+        const b = this.S.bonus[0] + this.S.bonus[1] * this.w; this.gold += b; this.emit('waveend', { w: this.w, b });
         if (this.w >= this.S.waves && !this.endless) { this.state = 'clear'; this.emit('clear', {}); } else { this.state = 'rest'; this.rest = RULE.gap; }
       }
     }
@@ -113,7 +119,7 @@
 
     // ---- 攻撃 ----
     left(e) { return this.C.paths[e.p].L - e.s; }
-    targets(u) { const f = this.around(u.x, u.y, u.st.range, u.k === 'mole' || 'shell' in u.pr); const m = u.aim; return f.sort(m === 1 ? (a, b) => (b.hp + b.leaf * 2) - (a.hp + a.leaf * 2) : m === 2 ? (a, b) => this.left(b) - this.left(a) : (a, b) => this.left(a) - this.left(b)); }
+    targets(u) { let f = this.around(u.x, u.y, u.st.range, 'shell' in u.pr); const mn = UNITS[u.k].min; if (mn) f = f.filter(e => Math.hypot(e.x - u.x, e.y - u.y) > mn); const m = u.aim; return f.sort(m === 1 ? (a, b) => (b.hp + b.leaf * 2) - (a.hp + a.leaf * 2) : m === 2 ? (a, b) => this.left(b) - this.left(a) : (a, b) => this.left(a) - this.left(b)); }
     act(dt) {
       for (const u of this.units) {
         if (u.bt > 0 && (u.bt -= dt) <= 0) { if (u.bn > 1) this.burst(u); u.bn = 0; } if (u.hitT > 0) u.hitT -= dt;
@@ -128,11 +134,11 @@
       const list = rep && f.length > n ? f.slice().sort(() => this.rnd() - .5) : f;
       switch (u.k) {
         case 'hen': for (let i = 0; i < n; i++) { const e = list[i % list.length]; if (i >= list.length * 3) break; this.shots.push({ k: 'egg', u, e, x: u.x, y: u.y - 16, v: 640, d: s.dmg, w: i * .018 }); } break;
-        case 'bee': for (let i = 0; i < n; i++) { const e = list[i % list.length]; if (i >= list.length * 3) break; this.shots.push({ k: 'bee', u, e, x: u.x + (this.rnd() - .5) * 30, y: u.y - 10, v: 380, d: s.dmg, w: i * .03, hop: s.hop, was: [] }); } break;
+        case 'bee': for (let i = 0; i < n; i++) { const e = list[i % list.length]; if (i >= list.length * 3) break; this.shots.push({ k: 'bee', u, e, x: u.x + (this.rnd() - .5) * 30, y: u.y - 10, v: 380, d: s.dmg, w: i * .03, hop: 2, was: [] }); } break;
         case 'farmer': for (let i = 0; i < Math.min(n, list.length); i++) this.strike(u, list[i], s.dmg); break;
         case 'mole': this.later.push({ kind: 'dig', u, e: e0, x: e0.x, y: e0.y, t: .22 }); break;
         case 'cow': this.shots.push({ k: 'cow', u, p: e0.p, s: Math.min(this.C.paths[e0.p].L - 40, e0.s + 50), len: 300 + 60 * u.a, v: 430, d: s.dmg, n, was: new Set(), x: e0.x, y: e0.y, w: 0 }); break;
-        case 'windy': this.shots.push({ k: 'wind', u, p: e0.p, s: e0.s + 6, v: 26, d: s.dmg, life: 2.4, tick: 0, x: e0.x, y: e0.y, w: 0 }); break;
+        case 'windy': this.shots.push({ k: 'wind', u, p: e0.p, s: e0.s + 6, v: 26, d: s.dmg, life: s.life, tick: 0, x: e0.x, y: e0.y, w: 0 }); break;
         case 'cloud': for (let i = 0; i < Math.min(n, list.length); i++) { this.emit('bolt', { u, x: list[i].x, y: list[i].y }); this.strike(u, list[i], s.dmg); } break;
         case 'scare': { const len = s.range * 1.5, a = this.bestLine(u, f, len, e0), cx = Math.cos(a), cy = Math.sin(a), hits = []; for (const e of this.around(u.x + cx * len / 2, u.y + cy * len / 2, len / 2 + 20, 'shell' in u.pr)) { const dx = e.x - u.x, dy = e.y - u.y, al = dx * cx + dy * cy, ac = Math.abs(dx * cy - dy * cx); if (al > 0 && al < len && ac < s.area + CROPS[e.t].r * .7) hits.push([al, e]); } hits.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(n, hits.length); i++) this.strike(u, hits[i][1], s.dmg); this.emit('ray', { u, a, len, w: s.area }); break; }
       }
@@ -162,8 +168,8 @@
     }
     // 1回の命中。自分と相棒の性質をここで効かせる。伝わった先・巻きこんだ先にも、残りの性質が乗る
     strike(u, e, d, skip = '') {
-      if (e.dead) return; const T = CROPS[e.t], pr = u.pr; if (e.under && u.k !== 'mole' && !pr.shell) return; let peel = 1, coin = 0, big = false; const soft = T.boss ? .35 : 1; if (T.boss && u.k !== 'hen' && u.k !== 'bee') d *= 1 + .3 * (u.st.cap - 1); // 主には、広く当たる攻撃がまとめて当たる
-      if (pr.shell) { peel += P.peel(pr.shell); e.mk = Math.max(e.mk, P.mark(pr.shell) * (T.boss ? .6 : 1)); e.mkT = P.markT; e.ck += .5 * pr.shell; }
+      if (e.dead) return; const T = CROPS[e.t], pr = u.pr; if (e.under && !pr.shell) return; let peel = 1, coin = 0, big = false; const soft = T.boss ? .35 : 1; if (T.boss && u.st.cap > 1) d *= 1 + .06 * (u.st.cap - 1); // 主には、広く当たる攻撃がまとめて当たる
+      if (pr.shell) { peel += P.peel(pr.shell); e.mk = Math.max(e.mk, P.mark(pr.shell) * (T.boss ? .6 : 1)); e.mkT = P.markT; e.arm = Math.max(0, e.arm - e.arm0 * P.strip(pr.shell) * soft); }
       if (pr.crit && this.rnd() < P.crit(pr.crit)) { d *= P.critMul; coin = 1; big = true; peel++; }
       if (!T.thorn) {
         if (pr.slow) { const s = P.slow(pr.slow) * (T.boss ? .5 : 1); if (s >= e.sl) { e.sl = s; } e.slT = P.slowT; }
@@ -172,7 +178,7 @@
       }
       e.hit = 1; const x = e.x, y = e.y;
       if (e.leaf > 0) { const n = Math.min(e.leaf, peel); e.leaf -= n; this.emit('leaf', { x, y, n, t: e.t }); }
-      else { let q = d * (1 + e.mk); if (T.skin && e.ck < 2 && e.hp > e.max * .5) q *= T.skin; e.hp -= q; if (e.hp <= 0) this.reap(u, e, coin); else this.emit('hurt', { x, y, big, t: e.t }); }
+      else { let q = d; if (e.arm > 0) { q = Math.max(d * BOUNCE, d - e.arm); if (q < d * .34) this.emit('clink', { x, y }); } e.hp -= q * (1 + e.mk); if (e.hp <= 0) this.reap(u, e, coin); else this.emit('hurt', { x, y, big, t: e.t }); }
       if (T.boss && !e.dead) while (e.hp < e.max * e.drip / 10) { e.drip--; this.emit('drip', { x, y }); this.harvest += 5; this.gold += 6 + this.w; }
       if (pr.chain && !skip.includes('c')) { const f = this.around(x, y, P.chainR, false), n = P.chainN(pr.chain); let i = 0, px = x, py = y; for (const z of f) { if (z === e || z.dead) continue; if (i++ >= n) break; this.emit('arc', { x: px, y: py, x2: z.x, y2: z.y }); px = z.x; py = z.y; this.strike(u, z, d * P.chainD, skip + 'c'); } }
       if (pr.splash && !skip.includes('s')) { const r = P.splashR(pr.splash), f = this.around(x, y, r, false), n = P.splashN(pr.splash); let i = 0; this.emit('splash', { x, y, r }); for (const z of f) { if (z === e || z.dead) continue; if (i++ >= n) break; this.strike(u, z, d * P.splashD, skip + 's'); } }

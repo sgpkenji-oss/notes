@@ -1,7 +1,8 @@
 // 決まりごとの検査:  node tools/check.js
 const D = require('../js/data.js'), { Game, COURSE, waveOf } = require('../js/core.js'); let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('NG', m); } };
-// 1. どの仲間も、どの段でも、強化すると表示と効果が変わる（制限なく試すため、段は直接指定）
-{ const g = new Game(0, { quiet: true }); g.gold = 1e9; const f = COURSE[0].free; D.ORDER.forEach((k, i) => { const u = g.place(k, ...f[i * 3]); for (let l = 0; l < 4; l++) { ok(g.stat(u, l + 1, 0).cap > g.stat(u, l, 0).cap, `${k} ひろがり${l + 1}`); const a = g.stat(u, 0, l), b = g.stat(u, 0, l + 1), n = v => v < 10 ? v.toFixed(1) : '' + Math.round(v); ok(n(a.dmg) !== n(b.dmg) && b.rate > a.rate && b.prop > a.prop, `${k} つよさ${l + 1}`); } const pr = D.PROPS[D.UNITS[k].prop]; ok(pr.show(1) !== pr.show(2.1), `${k} 性質`); }); }
+// 1. どの仲間も、どちらの強化を1段上げても、はっきり強くなる。役割の違いが、強化しても消えない
+{ const g = new Game(0, { quiet: true }); g.gold = 1e9; const f = COURSE[0].free, KEY = ['cap', 'dmg', 'rate', 'area', 'range', 'life', 'own']; D.ORDER.forEach((k, i) => { const u = g.place(k, ...f[i * 3]); for (const b of ['a', 'b']) for (let l = 0; l < 4; l++) { const at = n => b === 'a' ? g.stat(u, n, 0) : g.stat(u, 0, n), x = at(l), y = at(l + 1); ok(KEY.some(q => y[q] >= x[q] * 1.15), `${k} ${b}${l + 1} 伸び`); ok(KEY.every(q => y[q] >= x[q] * .999) && y.give > x.give, `${k} ${b}${l + 1} 下がる項目`); } ok(D.UNITS[k].feat && D.UNITS[k].good && D.UNITS[k].bad && D.UNITS[k].role, `${k} 特徴の説明`); });
+  for (const k of ['hen', 'cloud']) for (let l = 0; l < 5; l++) ok(g.stat(g.units.find(u => u.k === k), l, 0).cap === 1, `${k} は1個ずつ`); }
 // 2. 道は納屋までつながり、面が進むほど仲間が増える
 D.STAGES.forEach((S, i) => { const e = S.paths.map(p => p.at(-1).join()); ok(new Set(e).size === 1, `${i + 1}面 終点`); ok(COURSE[i].free.length > 40, `${i + 1}面 置ける数`); for (const p of S.paths) p.slice(1).forEach((q, j) => ok(q[0] === p[j][0] || q[1] === p[j][1], `${i + 1}面 斜めの道`)); });
 // 3. 手をつなぐ相手は、いつも隣の1人だけ（でたらめに置く・動かす・替える・売る）
