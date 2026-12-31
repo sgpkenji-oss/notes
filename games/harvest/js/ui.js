@@ -82,17 +82,17 @@
       const b = v.dataset.b, L = C.branchLv(G, b); if (v.$L === L) return; v.$L = L; v.querySelector('h3 small').textContent = 'Lv' + L; const top = [0, ...D.ROW_NEED.slice(1)].filter(x => L >= x).length; const g = v.querySelector('.g'); g.style.clipPath = `inset(${L >= D.ART_NEED && top >= 3 ? (top === 4 ? 0 : 22) : 100 - (L ? [22, 42, 62, 100][top - 1] : 5)}% -20px -20px)`;
       let shown = false; for (const r of [...v.querySelectorAll('.row')].reverse()) { r.querySelector('.need')?.remove(); const need = r.dataset.r === 'art' ? D.ART_NEED : D.ROW_NEED[r.dataset.r]; if (L < need && !shown) { r.insertAdjacentHTML('beforeend', `<span class="need">あと${need - L}Lvで解放</span>`); if (r.dataset.r !== 'art') shown = r.dataset.r !== '2'; } }
     });
-    const S = $('gSeeds'); S.classList.toggle('have', G.seeds > 0); if (htm(S, G.bossAt.length ? `<i class="ic" data-ic="seed"></i><span>奥義の種 </span>${G.seeds}` : '')) icons(S);
+    const S = $('gSeeds'); S.classList.toggle('have', G.seeds > 0); if (htm(S, G.bossAt.length || G.seeds ? `<i class="ic" data-ic="seed"></i><span>奥義の種 </span>${G.seeds}` : '')) icons(S);
     $('bReb').hidden = !G.cleared; if (pick > G.open) pick = G.open;
     document.querySelectorAll('.land').forEach((l, i) => {
       const s = D.STAGES[i], open = i <= G.open, done = !!G.bossAt[i], ready = open && C.bossReady(G, i); l.disabled = !open; cls(l, 'land' + (i === pick ? ' on' : '') + (ready ? ' full' : ''));
-      htm(l.querySelector('.tx'), !open ? '前の主を収穫すると開く' : `<span>${done ? '主は収穫ずみ' : ready ? '主があらわれた！' : `主まで${(s.quota - G.reaped[i]).toLocaleString()}個`}</span> <span>約${hits(i)}発でとれる</span>`); l.querySelector('.pg i').style.transform = `scaleX(${open ? Math.min(1, G.reaped[i] / s.quota) : 0})`;
+      htm(l.querySelector('.tx'), !open ? '前の主を収穫すると開く' : `<span>${done ? '主は収穫ずみ' : ready ? '主があらわれた！' : `主まで${(s.quota - G.reaped[i]).toLocaleString()}個`}</span> <span>約${fmt(hits(i))}発でとれる</span>`); l.querySelector('.pg i').style.transform = `scaleX(${open ? Math.min(1, G.reaped[i] / s.quota) : 0})`;
     });
     const rdy = C.bossReady(G, pick), left = G.bossLeft[pick]; $('bBoss').hidden = !rdy; txt($('bBoss'), left < 1 ? `主に再挑戦` : '主に挑む');
     const can = D.SKILLS.some(s => C.canBuy(G, s.id)), artOk = D.ARTS.some(a => C.artState(G, a.id) === 'ok');
     let h = artOk ? '奥義の種があります。つるの先で奥義を選べます。' : rdy ? `${D.STAGES[pick].boss}に挑めます${left < 1 ? `（残り${Math.ceil(left * 100)}%から）` : ''}。勝てば次の畑へ。` : can ? '光っているスキルを買えます。長押しで続けて買えます。' : G.day === 1 ? 'まずは畑へ。一日が終わるとここに戻ります。' : near();
     if (small.matches) {
-      const s = D.STAGES[pick]; if (!artOk && !rdy) h = `${s.name}: ${G.bossAt[pick] ? '主は収穫ずみ' : `主まで${(s.quota - G.reaped[pick]).toLocaleString()}個`}・約${hits(pick)}発でとれる`;
+      const s = D.STAGES[pick]; if (!artOk && !rdy) h = `${s.name}: ${G.bossAt[pick] ? '主は収穫ずみ' : `主まで${(s.quota - G.reaped[pick]).toLocaleString()}個`}・約${fmt(hits(pick))}発でとれる`;
       h = h.replace('つるの先で奥義を選べます', 'いちばん上の段で選べます'); const V = $('vines'), x = tab * V.clientWidth; if (Math.abs(V.scrollLeft - x) > 1) V.scrollLeft = x; tabs(); detail(sel);
     }
     txt($('hint'), h);
@@ -115,7 +115,7 @@
     let s = `${t}<br>きのうは <b>${r.count.toLocaleString()}個</b> 収穫、<b>+${fmt(r.sum)}</b>`; const x = []; if (r.bulk) x.push('まとめ売り ' + fmt(r.bulk)); if (r.interest) x.push('利息 ' + fmt(r.interest)); if (x.length) s += `（うち${x.join('・')}）`;
     if (r.boss === 'lose') s += `。${D.STAGES[r.stage].boss}は残り${Math.ceil(r.left * 100)}%、次は${Math.ceil(r.carry * 100)}%から`; if (r.boss === 'win') s += `。${D.STAGES[r.stage].boss}を収穫！`; htm($('gRes'), s);
   }
-  function toBarn() { show('barn'); barn(); if (small.matches) $('vines').scrollTop = 1e4; Snd.song(pick); }
+  function toBarn() { show('barn'); barn(); $('vines').scrollTop = 1e4; /* 低い画面でも、最初に買う下の段から見せる */ Snd.song(pick); }
 
   // ---- 一日 ----
   function go(boss) { if (mode !== 'barn') return; G.stage = pick; save(true); shape(); day = new C.Day(G, pick, boss); stick = V.stick = null; aimN = hudT = 0; V.begin(day); acc = 0; down = false; show('day'); Snd.play('go'); Snd.song(pick, boss ? 1.14 : 1); V.say(boss ? D.STAGES[pick].boss + 'があらわれた！' : `${G.day}日目`, { size: boss ? 76 : 64, life: 1.3 }); $('hBoss').hidden = !boss; if (boss) V.say('収穫した実が主に当たる！ 光る急所もねらおう', { size: 38, y: 800, life: 3 }); else if (G.day === 1) V.say(touch ? '指をすべらせて歩く・刈るのは自動' : '押しっぱなしで刈る・WASDで歩く', { size: 42, y: 800, life: 4.5 }); }
@@ -209,7 +209,7 @@
   addEventListener('keydown', e => { if (/^Key[WASD]$/.test(e.code)) keys[e.code] = 1; }); addEventListener('keyup', e => { keys[e.code] = 0; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = 0; down = false; }); addEventListener('contextmenu', e => e.preventDefault());
   const aim = e => { [inp.mx, inp.my] = V.world(e.clientX, e.clientY); }; addEventListener('pointermove', e => { if (stick && e.pointerId === stick.id) drag(e); else if (!touch) aim(e); });
-  addEventListener('pointerdown', e => hand(e.pointerType !== 'mouse'), true); hand(touch);
+  addEventListener('pointerdown', e => hand(e.pointerType !== 'mouse'), true); hand(touch); addEventListener('pointerup', () => { if (!paused && !side.matches) Snd.wake(); }, true);
   // 触れた場所を中心に、すべらせた向きへ歩く。指が遠くへ行ったら中心もついてくるので、すぐ切り返せる
   const drag = e => { const s = stick; s.x = e.clientX; s.y = e.clientY; const x = s.x - s.x0, y = s.y - s.y0, L = Math.hypot(x, y); if (L > 46) { s.x0 = s.x - x / L * 46; s.y0 = s.y - y / L * 46; } };
   $('cv').addEventListener('pointerdown', e => { if (touch) { if (mode === 'day' && !stick) stick = V.stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; } else { aim(e); down = true; } });
@@ -223,7 +223,7 @@
     if (G && (mode === 'day' || mode === 'dusk' || mode === 'barn') && !G.cleared) G.time += dt;
     if (mode === 'barn') { const m = G.time | 0; if (m !== barn.t) { barn.t = m; result(); } return; }
     if (!day) return;
-    if (mode === 'day') { inp.dx = (keys.KeyD || 0) - (keys.KeyA || 0); inp.dy = (keys.KeyS || 0) - (keys.KeyW || 0); inp.swing = down || opt.auto; if (touch) { if (stick) { const x = stick.x - stick.x0, y = stick.y - stick.y0, L = Math.hypot(x, y); if (L > 9) { inp.dx = x / L; inp.dy = y / L; } } } }
+    if (mode === 'day') { inp.dx = (keys.KeyD || 0) - (keys.KeyA || 0); inp.dy = (keys.KeyS || 0) - (keys.KeyW || 0); if (!touch) inp.swing = down || opt.auto; /* スマホの鎌は autoAim が決める。ここで毎コマ戻すと、振れるのが0.1秒ごとになり「鎌の速さ」が効かない段階が出る */ if (touch) { if (stick) { const x = stick.x - stick.x0, y = stick.y - stick.y0, L = Math.hypot(x, y); if (L > 9) { inp.dx = x / L; inp.dy = y / L; } } } }
     if (mode !== 'dusk') { const i = demo ? bot(demo, dt) : inp; acc += dt; while (acc > 1 / 60) { if (touch && !demo && --aimN <= 0) { aimN = 6; day.autoAim(inp); } day.step(1 / 60, i); acc -= 1 / 60; } /* 照準も計算の刻みに合わせ、コマ数で収穫量が変わらないようにする */ }
     V.events(day.ev); V.mark = mode === 'day'; V.draw(dt, mode === 'day' && inp, clock);
     if (mode === 'day') { if ((hudT -= dt) <= 0 || day.over) { hudT = .1; hud(); } if (day.over) endDay(); } else if (mode === 'dusk') { duskT += dt; if (duskT > (last.boss ? 3.2 : 2.1)) leaveDusk(); }

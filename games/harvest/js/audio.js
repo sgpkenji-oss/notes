@@ -13,6 +13,8 @@
     } catch (e) { ac = null; }
   };
   Snd.vol = () => { if (ac) { sfx.gain.value = Snd.se * Snd.se; bgm.gain.value = Snd.bg * Snd.bg * .8; } };
+  // 電話や別のアプリのあと、iPhoneは音を止めたままにすることがある。次に画面へ触れたときに鳴らし直す
+  Snd.wake = () => { if (ac && Snd.on && ac.state !== 'running') try { ac.resume().catch(() => {}); } catch (e) { } };
   Snd.hush = h => { if (ac) try { (h ? ac.suspend() : ac.resume()).catch(() => {}); } catch (e) { } };
   function tone(f, t, d, v, type = 'triangle', to, dest = sfx) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g).connect(dest); o.start(t); o.stop(t + d + .02); }
   function hiss(t, d, v, f, q = 1, to, type = 'bandpass', dest = sfx) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(b).connect(g).connect(dest); s.start(t, Math.random() * .5); s.stop(t + d + .02); }

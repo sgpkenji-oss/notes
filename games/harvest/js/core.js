@@ -128,7 +128,7 @@
     pop(x, y, dmg, big) { const r = this.E.popR * (big ? 2 : 1); this.popped++; this.emit('pop', { x, y, r, big }); this.area(x, y, r, dmg, 'b'); }
     hurtBoss(dmg, src, x, y) {
       const b = this.boss; if (!b || b.down) return;
-      dmg *= this.E.bossPow; b.hp -= dmg; b.took = (b.took || 0) + dmg;
+      dmg = Math.min(dmg * this.E.bossPow, b.hp); b.hp -= dmg; /* 残りを超えた分は数えない（転生を重ねると、一撃でしずくが何万個も出て固まる） */ b.took = (b.took || 0) + dmg;
       if (src !== 'toss') { b.hurt = .12; this.emit('bhit', { x, y, dmg, src }); }
       while (b.took > b.max * .01) { b.took -= b.max * .01; const v = this.S.val * 6 * this.E.value * this.comboMul(); this.earn(v); this.emit('drip', { x: b.x, y: b.y, v }); this.combo++; this.comboT = 1.6; }
       if (b.hp <= 0) { b.down = true; b.hp = 0; const v = this.S.val * 500 * this.E.value; this.earn(v); this.emit('bossdown', { x: b.x, y: b.y, v }); this.len = Math.min(this.len, this.t + 4); }

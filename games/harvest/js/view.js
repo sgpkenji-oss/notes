@@ -186,6 +186,6 @@
     // 指で歩くときの、うっすらした丸いスティック
     const s = V.stick; if (s) { c.setTransform(dpr, 0, 0, dpr, 0, 0); const ring = (x, y, r, f) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fillStyle = f; c.fill(); c.lineWidth = 5; c.strokeStyle = 'rgba(43,26,18,.4)'; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(255,255,255,.85)'; c.stroke(); }; ring(s.x0, s.y0, 46, 'rgba(255,255,255,.14)'); ring(s.x, s.y, 20, 'rgba(255,255,255,.5)'); }
   };
-  V.fmt = n => { n = Math.floor(n); if (n < 1e4) return n.toLocaleString('ja-JP'); const U = ['', '万', '億', '兆', '京', '垓', '秭']; let i = 0; while (n >= 1e4 && i < 6) { n /= 1e4; i++; } return (n >= 1000 ? Math.floor(n).toLocaleString('ja-JP') : String(+(n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)))) + U[i]; };
+  V.fmt = n => { n = Math.floor(n); if (n < 1e4) return n.toLocaleString('ja-JP'); const U = ['', '万', '億', '兆', '京', '垓', '秭', '穣', '溝', '澗', '正', '載', '極']; let i = 0; while (n >= 1e4 && i < 12) { n /= 1e4; i++; } return (n >= 1000 ? Math.floor(n).toLocaleString('ja-JP') : String(+(n >= 100 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)))) + U[i]; };
   window.V = V;
 })();

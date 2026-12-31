@@ -119,3 +119,4 @@ body[data-mode=barn] #cv { visibility: hidden; } /* 納屋の裏で見えない�
   #reb .btns, #end .btns { position: sticky; bottom: -10px; background: var(--paper); padding: 8px 0 14px; margin-top: 8px; z-index: 2; } #reb .btns button, #end .btns button { flex: 1 1 40%; font-size: 17px; }
 }
 @media (max-width: 350px) { #barn header:has(.seeds.have) #gRes { visibility: hidden; } #tabs button, .land strong { font-size: 12px; letter-spacing: -.04em; } .land { padding-inline: 1px; } .nd .nm { font-size: 13px; } #bUp { flex-basis: 80px; font-size: 16px; } #dt { font-size: 12px; } .go button { padding: 6px 9px; font-size: 16px; } }
+@media (max-width: 350px) { #reb .bl { grid-template-columns: 1fr; } }
