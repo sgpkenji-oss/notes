@@ -52,7 +52,7 @@
   const GIVE = [1, 1.1, 1.22, 1.38, 1.6, 1.85, 2.2]; // あげる力は、強化した段の合計で伸びる
 
   // ---- アップグレード ---- 2段目までは両方。3段目より上は、どちらか片方だけ
-  const UP = { cost: [.8, 2, 6, 17], cross: 2, same: 1.25, refund: .7, rest: 1.2 };
+  const UP = { cost: [.8, 2, 6, 17], cross: 2, same: 1.3, refund: .7, rest: 1.2 };
   const BOUNCE = .1; // 皮にはじかれたときに残る威力
 
   // ---- 野菜と果物 ---- size: 群れの中での数の割合（大きいほど少ない）  leak: 納屋に入られたときの痛手
@@ -68,9 +68,9 @@
     mikan: { name: 'みかん', kind: 'swarm', hp: 22, sp: 1.35, size: 1.1, r: 15, clump: 6, trait: '6個ずつ固まって転がってくる' },
     eggplant: { name: 'なす', kind: 'tough', hp: 110, sp: 1, size: 3, r: 20, trait: '中身がつまっていて丈夫' },
     sweetpotato: { name: 'さつまいも', kind: 'dig', hp: 75, sp: 1, size: 3, r: 20, dig: 1, trait: '土にもぐる。もぐると「からわり」しか届かない' },
-    watermelon: { name: 'すいか', kind: 'hard', hp: 330, sp: .7, size: 9, r: 29, arm: 9, roll: 1, kids: ['slice', 2], trait: 'かたくて大きい。転がるほど速くなり、2つに割れる' },
+    watermelon: { name: 'すいか', kind: 'hard', hp: 330, sp: .7, size: 9, r: 29, arm: 8, roll: 1, kids: ['slice', 2], trait: 'かたくて大きい。転がるほど速くなり、2つに割れる' },
     apple: { name: 'りんご', kind: 'fast', hp: 85, sp: 1.25, size: 2.4, r: 18, trait: '丈夫なのに足が速い' },
-    pumpkin: { name: 'かぼちゃ', kind: 'hard', hp: 260, sp: .7, size: 8, r: 28, arm: 18, trait: 'とてもかたい皮。はがすか、重い一撃で' },
+    pumpkin: { name: 'かぼちゃ', kind: 'hard', hp: 260, sp: .7, size: 8, r: 28, arm: 15, trait: 'とてもかたい皮。はがすか、重い一撃で' },
     daikon: { name: 'だいこん', kind: 'hard', hp: 130, sp: 1.05, size: 3.4, r: 20, arm: 9, heavy: 1, trait: '皮がかたく、根が深くて押しもどせない' },
     hakusai: { name: 'はくさい', kind: 'leaf', hp: 60, sp: .85, size: 5, r: 24, leaf: 10, trait: '葉がとても多い' },
     broccoli: { name: 'ブロッコリー', kind: 'tough', hp: 170, sp: .85, size: 5, r: 23, grow: .16, trait: '攻撃がとぎれると、どんどん元気になる' },
@@ -81,28 +81,29 @@
     berry: { name: 'ぶどうの粒', hp: 8, sp: 1.25, size: 1, r: 9, kid: 1 },
     popcorn: { name: 'ポップコーン', hp: 10, sp: 1.9, size: 1, r: 11, kid: 1 },
     slice: { name: '切り身', hp: 90, sp: 1.15, size: 2, r: 18, kid: 1 },
-    boss: { name: '主', hp: 1, sp: .5, size: 1, r: 58, arm: 6, boss: 1 },
+    boss: { name: '主', hp: 1, sp: .5, size: 1, r: 58, arm: 4, boss: 1 },
   };
   const val = t => CROPS[t].boss ? 0 : Math.max(1, Math.round((CROPS[t].hp / 10) ** .55 + (CROPS[t].leaf || 0) * .25));
   const leak = t => CROPS[t].boss ? 999 : CROPS[t].kid ? 1 : Math.max(1, Math.round(CROPS[t].size));
 
   // ---- 5つの面 ---- 座標は縦長（列,行）。横長の画面では縦横を入れ替えて使うので、道のりは同じになる
+  // intro: 野菜が初めて出るwave。前半は「数」と「丈夫さ」だけで仲間を自由に選べるようにし、特殊能力（葉・もぐる・皮など）は半ばから、皮は最後のほうに
   const STAGES = [
     { name: '春の畑道', boss: '大王かぶ', waves: 20, units: 4, paths: [[[1, -1], [1, 1], [7, 1], [7, 4], [1, 4], [1, 7], [7, 7], [7, 10], [4, 10]]], block: [[3, 10], [3, 11], [4, 11], [5, 11], [8, 5], [0, 2]],
-      gold: 330, n: [9, 1.118], bonus: [45, 7], hp: [1, 1.03], bossHp: 3000, dur: [10, 12], intro: { strawberry: 1, carrot: 3, turnip: 5, cabbage: 8, tomato: 11, grape: 14 },
-      // 1面だけは、1waveずつ手で決めてある。[野菜, 数, 出はじめ(秒), 出きるまで(秒)]。違う備えが要る野菜を、順に出してから混ぜる
-      script: [[['strawberry', 8, 0, 9]], [['strawberry', 13, 0, 9]], [['carrot', 6, 0, 8], ['strawberry', 6, 3, 6]], [['strawberry', 24, 0, 9]], [['turnip', 5, 0, 9], ['strawberry', 9, 2, 7]],
-        [['carrot', 10, 0, 9], ['strawberry', 13, 2, 7]], [['turnip', 7, 0, 9], ['carrot', 9, 3, 6]], [['cabbage', 6, 0, 9], ['strawberry', 15, 2, 7]], [['strawberry', 32, 0, 9], ['turnip', 5, 3, 6]], [['carrot', 26, 0, 9], ['cabbage', 4, 2, 6]],
-        [['tomato', 12, 0, 9], ['turnip', 7, 3, 7], ['strawberry', 16, 0, 10]], [['cabbage', 10, 0, 9], ['carrot', 14, 3, 6], ['strawberry', 14, 1, 9]], [['strawberry', 48, 0, 10], ['tomato', 8, 3, 6]], [['grape', 6, 0, 9], ['turnip', 8, 3, 7]], [['turnip', 20, 0, 9], ['strawberry', 28, 2, 8]],
-        [['grape', 8, 0, 9], ['cabbage', 9, 3, 7]], [['carrot', 26, 0, 9], ['tomato', 18, 2, 8], ['strawberry', 20, 0, 10]], [['cabbage', 16, 0, 9], ['strawberry', 44, 1, 10]], [['grape', 10, 0, 9], ['turnip', 14, 2, 9], ['carrot', 12, 5, 6]], [['strawberry', 40, 0, 11], ['turnip', 10, 1, 9], ['cabbage', 9, 4, 8], ['grape', 7, 6, 7], ['boss', 1, 4, 1]]] },
+      gold: 320, n: [9, 1.118], bonus: [34, 5], hp: [1.2, 1.04], bossHp: 3300, dur: [10, 12], intro: { strawberry: 1, tomato: 3, grape: 7, eggplant: 8, carrot: 11, cabbage: 13, turnip: 16 },
+      // 1面だけは、1waveずつ手で決めてある。[野菜, 数, 出はじめ(秒), 出きるまで(秒)]。前半は数と丈夫さだけ、葉は13、かたい皮は16から
+      script: [[['strawberry', 8, 0, 9]], [['strawberry', 13, 0, 9]], [['tomato', 5, 0, 9], ['strawberry', 6, 3, 6]], [['strawberry', 24, 0, 9]], [['tomato', 12, 0, 9], ['strawberry', 6, 2, 6]],
+        [['tomato', 8, 0, 9], ['strawberry', 20, 2, 7]], [['grape', 5, 0, 9], ['strawberry', 12, 2, 7]], [['eggplant', 4, 0, 9], ['strawberry', 24, 2, 7]], [['tomato', 18, 0, 9], ['eggplant', 3, 3, 6]], [['strawberry', 70, 0, 9], ['eggplant', 3, 3, 6]],
+        [['carrot', 16, 0, 9], ['tomato', 14, 2, 8]], [['grape', 9, 0, 9], ['eggplant', 6, 2, 7], ['carrot', 8, 4, 5]], [['cabbage', 7, 0, 9], ['strawberry', 50, 1, 9]], [['carrot', 30, 0, 9], ['tomato', 20, 2, 8]], [['strawberry', 90, 0, 9], ['eggplant', 12, 1, 9]],
+        [['turnip', 7, 0, 9], ['cabbage', 6, 3, 7], ['strawberry', 40, 1, 9]], [['grape', 13, 0, 9], ['tomato', 24, 1, 9], ['carrot', 10, 5, 5]], [['cabbage', 12, 0, 9], ['turnip', 8, 2, 8], ['strawberry', 60, 1, 10]], [['eggplant', 14, 0, 9], ['turnip', 9, 2, 8], ['grape', 12, 3, 8]], [['strawberry', 80, 0, 11], ['turnip', 10, 1, 9], ['cabbage', 9, 4, 8], ['grape', 9, 6, 7], ['boss', 1, 4, 1]]] },
     { name: '夏のうずまき道', boss: '横綱すいか', waves: 30, units: 5, paths: [[[4, -1], [4, 1], [1, 1], [1, 10], [7, 10], [7, 3], [4, 3], [4, 7]]], block: [[3, 7], [5, 7], [4, 8], [3, 8], [5, 8], [8, 0], [0, 11]],
-      gold: 300, n: [10, 1.108], bonus: [55, 8], hp: [1.05, 1.036], bossHp: 15000, dur: [10, 13], intro: { tomato: 1, carrot: 2, mikan: 4, corn: 7, eggplant: 10, cabbage: 13, sweetpotato: 16, watermelon: 20, grape: 24 } },
+      gold: 300, n: [10, 1.108], bonus: [55, 8], hp: [1.05, 1.044], bossHp: 15000, dur: [10, 13], intro: { tomato: 1, mikan: 3, eggplant: 6, corn: 9, grape: 12, carrot: 14, cabbage: 17, sweetpotato: 20, watermelon: 24 } },
     { name: '秋の合流道', boss: 'でっぷりかぼちゃ', waves: 40, units: 6, paths: [[[1, -1], [1, 3], [4, 3], [4, 6], [1, 6], [1, 9], [7, 9], [7, 11], [4, 11]], [[7, -1], [7, 3], [4, 3], [4, 6], [1, 6], [1, 9], [7, 9], [7, 11], [4, 11]]], block: [[3, 11], [3, 10], [4, 10], [5, 10], [4, 0], [4, 1], [8, 7]],
-      gold: 340, n: [11, 1.094], bonus: [50, 9], hp: [1.05, 1.033], bossHp: 28000, dur: [10, 13], intro: { apple: 2, strawberry: 1, sweetpotato: 5, grape: 8, corn: 11, mikan: 14, pumpkin: 16, cabbage: 21, eggplant: 24, watermelon: 28 } },
+      gold: 340, n: [11, 1.094], bonus: [50, 9], hp: [1.15, 1.031], bossHp: 28000, dur: [10, 13], intro: { strawberry: 1, tomato: 2, eggplant: 4, mikan: 7, grape: 11, corn: 14, apple: 17, cabbage: 21, sweetpotato: 25, watermelon: 29, pumpkin: 33 } },
     { name: '冬の十字道', boss: '雪だるま大根', waves: 50, units: 7, paths: [[[2, -1], [2, 8], [6, 8], [6, 4], [0, 4], [0, 11], [4, 11]]], block: [[5, 11], [5, 10], [4, 10], [3, 10], [8, 1], [8, 2], [4, 6]],
-      gold: 420, n: [12, 1.085], bonus: [50, 8], hp: [1.05, 1.039], bossHp: 45000, dur: [10, 14], intro: { mikan: 1, turnip: 1, carrot: 3, daikon: 6, hakusai: 10, broccoli: 15, sweetpotato: 20, corn: 24, pumpkin: 28, apple: 32, watermelon: 37, grape: 41 } },
+      gold: 420, n: [12, 1.085], bonus: [50, 8], hp: [1.1, 1.034], bossHp: 45000, dur: [10, 14], intro: { mikan: 1, tomato: 2, eggplant: 5, grape: 9, corn: 13, apple: 17, carrot: 21, hakusai: 26, broccoli: 30, sweetpotato: 33, turnip: 36, daikon: 40, pumpkin: 44 } },
     { name: '天空のふたまた道', boss: 'おてんとマト', waves: 60, units: 8, paths: [[[0, -1], [0, 3], [3, 3], [3, 7], [0, 7], [0, 10], [4, 10]], [[8, -1], [8, 3], [5, 3], [5, 7], [8, 7], [8, 10], [4, 10]]], block: [[4, 11], [3, 11], [5, 11], [4, 0], [4, 9]],
-      gold: 720, n: [13, 1.0775], bonus: [60, 11], hp: [1, 1.027], bossHp: 110000, dur: [10, 14], intro: { peach: 3, strawberry: 1, tomato: 2, starfruit: 9, grape: 10, pineapple: 14, hakusai: 18, corn: 22, melon: 27, mikan: 31, broccoli: 35, pumpkin: 40, sweetpotato: 45, watermelon: 50 } },
+      gold: 720, n: [13, 1.0775], bonus: [60, 11], hp: [1.1, 1.028], bossHp: 95000, dur: [10, 14], intro: { strawberry: 1, tomato: 2, peach: 5, eggplant: 8, grape: 12, corn: 17, mikan: 22, starfruit: 27, hakusai: 31, broccoli: 35, pineapple: 39, sweetpotato: 43, melon: 47, pumpkin: 52 } },
   ];
   const RULE = { door: 50, speed: 74, gap: 1.6, linger: 8 };
 

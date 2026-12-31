@@ -12,7 +12,7 @@ const spots = {}; const cov = (si, c, r, k) => spots[si + k + c + ',' + r] ??= c
 // 読みで出す働き: 次のwaveたちの野菜に対して、1秒あたりどれだけ収穫できそうか
 function worth(g, st, pr, k, ahead) {
   let sum = 0; for (let j = 0; j < ahead; j++) { const W = waveOf(g.si, Math.min(g.S.waves, g.w + 1 + j)); for (const q of W.groups) {
-    const T = CROPS[q.t], hp = T.boss ? g.S.bossHp : T.hp * W.hp, arm = (T.arm || 0) * (T.boss ? 1 + g.w / 12 : W.hp ** .5), crowd = T.boss ? 1 : Math.max(1, Math.min(60, 70 / (q.gap * 74 * T.sp + 1) * 1.6)), leaf = T.leaf || 0;
+    const T = CROPS[q.t], hp = T.boss ? g.S.bossHp : T.hp * W.hp, arm = (T.arm || 0) * (T.boss ? 1 + g.w / 30 : W.hp ** .5), crowd = T.boss ? 1 : Math.max(1, Math.min(60, 70 / (q.gap * 74 * T.sp + 1) * 1.6)), leaf = T.leaf || 0;
     let hits = k === 'bee' ? st.cap * 2 : Math.min(st.cap, crowd * (k === 'farmer' ? 2.4 : k === 'scare' ? 3 : k === 'cow' ? 4 : 1)), rate = st.rate * (k === 'windy' ? st.life / .3 : 1), d = st.dmg;
     if (pr.again) rate *= 1 + P.again(pr.again); if (pr.crit) d *= 1 + 3 * P.crit(pr.crit); const sh = pr.shell ? .4 : 1, eff = Math.max(d * .1, d - arm * sh); let v = rate * hits * eff; if (pr.chain) v *= 1 + Math.min(P.chainN(pr.chain), crowd) * .5; if (pr.splash) v *= 1 + Math.min(P.splashN(pr.splash), crowd) * .4;
     v = Math.min(v / (hp + leaf * eff / (1 + (pr.shell ? P.peel(pr.shell) : 0))), rate * hits); if (pr.slow && !T.thorn) v += .12 * rate * hits * P.slow(pr.slow); if (pr.stun) v += .05 * rate * hits; sum += v * T.size * (T.boss ? hp / 60 : 1);

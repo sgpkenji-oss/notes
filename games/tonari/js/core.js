@@ -25,15 +25,18 @@
       dur = S.dur[0] + (S.dur[1] - S.dur[0]) * Math.min(1, w / S.waves);
     const open = Object.entries(S.intro).filter(([, a]) => a <= w).sort((a, b) => a[1] - b[1]), fresh = open.filter(([, a]) => a === w).map(e => e[0]);
     const g = [], used = new Set(); if (S.script && w <= S.waves) return { w, hp, groups: S.script[w - 1].map(([t, n, at, len]) => ({ t, n, at, gap: len / n })), fresh, last, rush: !last && w % 5 === 0 };
+    const use = t => { const k = CROPS[t].kind; used.add(k); if (k === 'hard' || k === 'dig') used.add('hard').add('dig'); }; // かたい皮ともぐる野菜は、同じwaveに重ねない（もぐら頼みにしない）
     // 同じ備えで済まないよう、1つのwaveには性格の違う野菜（かたい・葉・速い・群れ・丈夫・もぐる）を選ぶ
-    const pick = () => { const o = open.filter(([t]) => !used.has(CROPS[t].kind)), q = o.length ? o : open, t = q[Math.min(q.length - 1, Math.floor((1 - rnd() ** 1.5) * q.length))][0]; used.add(CROPS[t].kind); return t; }; if (fresh[0]) used.add(CROPS[fresh[0]].kind);
+    const pick = () => { const o = open.filter(([t]) => !used.has(CROPS[t].kind)), q = o.length ? o : open, t = q[Math.min(q.length - 1, Math.floor((1 - rnd() ** 1.5) * q.length))][0]; use(t); return t; }; if (fresh[0]) use(fresh[0]);
     // 1つのwaveの収穫数は、はじけた粒も数えてほぼ N。主役の野菜を先に決め、残りを小さい野菜の群れで埋めるので、進むほど必ずにぎやかになる
+    const special = t => CROPS[t].arm || CROPS[t].leaf || CROPS[t].dig;
     let left = N; const worth = t => 1 + (CROPS[t].kids ? CROPS[t].kids[1] : 0);
     const add = (t, share, at, len) => { const n = Math.max(1, Math.round(Math.min(N * share / CROPS[t].size, N * share / worth(t)))); g.push({ t, n, at, gap: len / n }); left -= n * worth(t); };
-    const small = open.filter(([t]) => CROPS[t].size <= 1.7 && CROPS[t].kind !== 'fast').map(e => e[0]);
+    let small = open.filter(([t]) => CROPS[t].size <= 1.2).map(e => e[0]); if (!small.length) small = [open[0][0]];
     if (last) { open.slice(-5).forEach((e, i) => add(e[0], .4, i * dur / 6, dur * .5)); g.push({ t: 'boss', n: 1, at: dur * .35, gap: 1 }); }
-    else if (w % 5 === 0) { add(fresh[0] || pick(), 1.5, 0, dur * .72); add(pick(), .35, dur * .3, dur * .5); } // 5の倍数は大群
-    else if (fresh.length) { add(fresh[0], .75, 0, dur * .8); add(pick(), .5, dur * .3, dur * .6); }
+    else if (w % 5 === 0) { const t = fresh[0] || pick(); add(t, special(t) ? .8 : 1.5, 0, dur * .72); add(pick(), .35, dur * .3, dur * .5); } // 5の倍数は大群
+    else if (fresh.length) { add(fresh[0], special(fresh[0]) ? .4 : .75, 0, dur * .8); // 特殊能力の野菜は、初めは少しだけ
+      add(pick(), .5, dur * .3, dur * .6); }
     else { add(pick(), .5, 0, dur * .6); add(pick(), .45, dur * .25, dur * .6); if (w > 4) add(pick(), .4, dur * .55, dur * .45); }
     if (left >= 1) { const n = Math.round(left), t = small[Math.floor(rnd() * small.length)]; g.push({ t, n, at: dur * .1, gap: dur * .85 / n }); }
     return { w, hp, groups: g, fresh, last, rush: !last && w % 5 === 0 };
@@ -86,7 +89,7 @@
     // ---- 波 ----
     start() { if (this.state !== 'ready' && this.state !== 'rest') return; this.w++; this.wave = waveOf(this.si, this.w); this.waveT = 0; this.tail = 0; this.state = 'wave'; this.q = this.wave.groups.map((g, i) => ({ ...g, i, left: g.n, next: g.at })); this.emit('wave', { w: this.w, wave: this.wave }); }
     spawn(t, path, s, hpk, off) {
-      const T = CROPS[t], e = { id: this.nid++, t, p: path, s, hp: T.boss ? this.S.bossHp * (this.w > this.S.waves ? 1.04 ** (this.w - this.S.waves) : 1) : T.hp * hpk, sp: RULE.speed * T.sp * (.94 + this.rnd() * .12), off: off ?? (this.rnd() - .5) * 38, leaf: T.leaf ? Math.round(T.leaf * (1 + this.w * .015)) : 0, sl: 0, slT: 0, st: 0, stC: 0, kb: 0, mk: 0, mkT: 0, arm: (T.arm || 0) * (T.boss ? 1 + this.w / 12 : hpk ** .5), arm0: 0, under: false, tm: this.rnd() * 3, x: 0, y: 0, dead: false, hit: 0, drip: 9, hk: hpk };
+      const T = CROPS[t], e = { id: this.nid++, t, p: path, s, hp: T.boss ? this.S.bossHp * (this.w > this.S.waves ? 1.04 ** (this.w - this.S.waves) : 1) : T.hp * hpk, sp: RULE.speed * T.sp * (.94 + this.rnd() * .12), off: off ?? (this.rnd() - .5) * 38, leaf: T.leaf ? Math.round(T.leaf * (1 + this.w * .015)) : 0, sl: 0, slT: 0, st: 0, stC: 0, kb: 0, mk: 0, mkT: 0, arm: (T.arm || 0) * (T.boss ? 1 + this.w / 30 : hpk ** .5), arm0: 0, under: false, tm: this.rnd() * 3, x: 0, y: 0, dead: false, hit: 0, drip: 9, hk: hpk };
       e.max = e.hp; e.arm0 = e.arm; this.locate(e); this.foes.push(e); return e;
     }
     locate(e) { const o = this.C.paths[e.p].at(e.s, this.tmp || (this.tmp = {})); e.x = o.x - o.dy * e.off; e.y = o.y + o.dx * e.off; e.dx = o.dx; e.dy = o.dy; }
@@ -110,7 +113,7 @@
         if (e.push > 0) { const q = Math.min(e.push, 420 * dt); e.push -= q; e.s = Math.max(0, e.s - q); this.locate(e); continue; }
         if (e.st > 0) { e.st -= dt; continue; }
         let v = e.sp * (1 - e.sl); e.tm += dt; const L = this.C.paths[e.p].L;
-        if (T.roll) v *= .8 + .6 * e.s / L; if (T.dash && e.tm % 3.4 < .55) v *= 2.6; if (T.dig) e.under = e.tm % 4 > 2.5 && e.s > 60 && e.s < L - 160; if (T.grow && e.hit <= 0 && e.hp < e.max * 1.3) e.hp += e.max * T.grow * dt;
+        if (T.roll) v *= .8 + .6 * e.s / L; if (T.dash && e.tm % 3.4 < .55) v *= 2.6; if (T.dig) e.under = e.tm % 4 > 3 && e.s > 60 && e.s < L - 160; if (T.grow && e.hit <= 0 && e.hp < e.max * 1.3) e.hp += e.max * T.grow * dt;
         e.s += v * dt; if (e.s >= L - 30) { e.dead = true; const k = D.leak(e.t); this.door = Math.max(0, this.door - k); this.emit('leak', { x: e.x, y: e.y, n: k, t: e.t }); if (this.door <= 0) { this.state = 'over'; this.emit('over', {}); return; } } else this.locate(e);
       }
     }
