@@ -193,6 +193,8 @@
       for (const n of [0, 1, 2]) S['me' + n] = make(100, 120, 1.6, c => farmer(c, n));
       S.sickle = make(100, 100, 1.4, sickle); S.combine = make(1000, 110, 1.4, combine); S.cart = make(180, 130, 1.6, cart); S.cloudy = make(100, 80, 2.6, c => cloud(c, 0, 0, 1, '#dbe7f3', '#a5bcd4')); S.meteor = make(100, 100, 2, c => meteor(c));
       for (let i = 0; i < 5; i++) for (const m of ['smile', 'ouch', 'happy']) S['boss' + i + m] = boss(i, m);
+      S.shade = make(96, 36, 1.5, c => { c.fillStyle = 'rgba(50,30,15,.24)'; c.beginPath(); c.ellipse(48, 18, 48, 17.3, 0, 0, TAU); c.fill(); });
+      [S.blade1, S.blade2] = ['#f2fdff', '#7fdcff'].map(col => make(98, 170, 1, c => { c.translate(-102, -15); c.fillStyle = col; c.beginPath(); c.arc(100, 100, 100, -1, 1); c.arc(50, 100, 90, .92, -.92, true); c.fill(); })); // 飛ぶ刃（右向き。半径100の円の右側だけ）
       S.gGold = glow('#ffe06a', 96); S.gWhite = glow('#ffffff', 64); S.gBlue = glow('#9fdcff', 96); S.gFire = glow('#ff9a3c', 128); S.spark = make(40, 40, 1, c => { c.fillStyle = '#fff'; c.fill(star(20, 20, 19, 4, 4)); });
     } };
   window.Art = Art;

@@ -89,7 +89,7 @@ body[data-mode=day] #cv { cursor: var(--aim); }
 #reb .hr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); } #reb .hr button { flex-direction: column; gap: 1px; padding: 4px 4px; } #reb .hr span { display: flex; align-items: center; min-height: 26px; font-size: 13px; } #reb .hr .ic { width: 26px; height: 26px; } @media (max-width: 900px) { #reb .hr { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); } }
 
 /* ---- 指で遊ぶとき・スマホ ---- */
-html, body { overscroll-behavior: none; } body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } body.touch .mousey, body:not(.touch) .fingery { display: none; }
+html, body { overscroll-behavior: none; } body { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; } body.touch .mousey, body:not(.touch) .fingery { display: none !important; }
 .thumb { width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--line); background: radial-gradient(circle at 72% 34%, var(--red) 0 8px, var(--line) 8px 10.5px, #fff 11px); flex: none; }
 #tabs, #det, .nd .nm { display: none; }
 .how .ph { display: block; } .ph span { display: inline-block; }

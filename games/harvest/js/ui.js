@@ -4,9 +4,9 @@
   const { SLOTS, meta, opt } = Save;
   let G = null, mode = 'title', day = null, demo = null, last = null, pick = 0, heir = '', acc = 0, prev = 0, clock = 0, duskT = 0, paused = false, sure = '', slot = 0;
   slot = Math.min(SLOTS - 1, Math.max(0, opt.slot | 0));
-  const inp = { dx: 0, dy: 0, mx: 800, my: 500, swing: false }, keys = {}; let down = false, touch = matchMedia('(pointer: coarse)').matches, stick = null, aimT = 0;
+  const inp = { dx: 0, dy: 0, mx: 800, my: 500, swing: false }, keys = {}; let down = false, touch = matchMedia('(pointer: coarse)').matches, stick = null, aimN = 0, hudT = 0;
   const small = matchMedia('(max-width: 600px)'), side = matchMedia('(orientation: landscape) and (max-height: 480px) and (pointer: coarse)'); // スマホの幅 / スマホの横持ち
-  const shape = () => D.use(innerWidth / innerHeight < .8 ? 'tall' : 'wide'), hand = t => { touch = t; document.body.classList.toggle('touch', t); };
+  const shape = () => D.use(innerWidth / innerHeight < .8 ? 'tall' : 'wide'), hand = t => { touch = t; document.body.classList.toggle('touch', t); if (V.cv) apply(); };
   const time = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
   const jpTime = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + '時間' : '') + m + '分' + String(Math.floor(s % 60)).padStart(2, '0') + '秒'; };
   const url = {}, ic = id => url[id] ||= `url(${Art.icon(id, 128).toDataURL()})`;
@@ -118,7 +118,7 @@
   function toBarn() { show('barn'); barn(); if (small.matches) $('vines').scrollTop = 1e4; Snd.song(pick); }
 
   // ---- 一日 ----
-  function go(boss) { if (mode !== 'barn') return; G.stage = pick; save(true); shape(); day = new C.Day(G, pick, boss); stick = V.stick = null; aimT = 0; V.begin(day); acc = 0; down = false; show('day'); Snd.play('go'); Snd.song(pick, boss ? 1.14 : 1); V.say(boss ? D.STAGES[pick].boss + 'があらわれた！' : `${G.day}日目`, { size: boss ? 76 : 64, life: 1.3 }); $('hBoss').hidden = !boss; if (boss) V.say('収穫した実が主に当たる！ 光る急所もねらおう', { size: 38, y: 800, life: 3 }); else if (G.day === 1) V.say(touch ? '指をすべらせて歩く・刈るのは自動' : '押しっぱなしで刈る・WASDで歩く', { size: 42, y: 800, life: 4.5 }); }
+  function go(boss) { if (mode !== 'barn') return; G.stage = pick; save(true); shape(); day = new C.Day(G, pick, boss); stick = V.stick = null; aimN = hudT = 0; V.begin(day); acc = 0; down = false; show('day'); Snd.play('go'); Snd.song(pick, boss ? 1.14 : 1); V.say(boss ? D.STAGES[pick].boss + 'があらわれた！' : `${G.day}日目`, { size: boss ? 76 : 64, life: 1.3 }); $('hBoss').hidden = !boss; if (boss) V.say('収穫した実が主に当たる！ 光る急所もねらおう', { size: 38, y: 800, life: 3 }); else if (G.day === 1) V.say(touch ? '指をすべらせて歩く・刈るのは自動' : '押しっぱなしで刈る・WASDで歩く', { size: 42, y: 800, life: 4.5 }); }
   function endDay() {
     last = day.finish(); pick = last.boss === 'win' ? Math.min(4, G.open) : pick; save(true); Snd.play('end'); duskT = 0; const w = last.boss; show('dusk');
     $('dusk').querySelector('h2').textContent = w === 'win' ? D.STAGES[last.stage].boss + 'を収穫！' : w === 'lose' ? `${D.STAGES[last.stage].boss} 残り${Math.ceil(last.left * 100)}%` : '日が暮れた';
@@ -126,11 +126,11 @@
   }
   function leaveDusk() { if (mode !== 'dusk' || duskT < .35) return; if (G.cleared && !G.seen) return ending(); toBarn(); V.drop(); }
   function hud() {
-    const E = day.E, left = Math.max(0, day.len - day.t); $('hGold').textContent = fmt(G.gold + (mode === 'dusk' ? 0 : day.gold));
-    const cb = day.combo; $('hCombo').textContent = cb > 4 ? `${cb.toLocaleString()}コンボ 売値+${Math.round((day.comboMul() - 1) * 100)}%` : '';
-    $('hTime').firstElementChild.style.transform = `scaleX(${left / day.len})`; $('hTime').lastElementChild.textContent = `のこり ${Math.ceil(left)}秒` + (E.dusk && left < 12 ? '・夕市 2.5倍' : E.season > 1 ? `・旬は${D.CROP_NAME[day.season]}` : '');
-    const f = day.fever > 0; $('hFever').classList.toggle('on', f); $('hFever').firstElementChild.style.transform = `scaleX(${f ? day.fever / E.fever : Math.min(1, day.gauge)})`; $('hFever').lastElementChild.textContent = f ? '大豊作タイム！' : '大豊作ゲージ';
-    if (day.boss) { const B = day.boss; $('hBoss').firstElementChild.style.transform = `scaleX(${Math.max(0, B.hp / B.max)})`; $('hBoss').lastElementChild.textContent = `${day.S.boss} ${Math.ceil(B.hp / B.max * 100)}%`; }
+    const E = day.E, left = Math.max(0, day.len - day.t); txt($('hGold'), fmt(G.gold + (mode === 'dusk' ? 0 : day.gold)));
+    const cb = day.combo; txt($('hCombo'), cb > 4 ? `${cb.toLocaleString()}コンボ 売値+${Math.round((day.comboMul() - 1) * 100)}%` : '');
+    $('hTime').firstElementChild.style.transform = `scaleX(${left / day.len})`; txt($('hTime').lastElementChild, `のこり ${Math.ceil(left)}秒` + (E.dusk && left < 12 ? '・夕市 2.5倍' : E.season > 1 ? `・旬は${D.CROP_NAME[day.season]}` : ''));
+    const f = day.fever > 0; $('hFever').classList.toggle('on', f); $('hFever').firstElementChild.style.transform = `scaleX(${f ? day.fever / E.fever : Math.min(1, day.gauge)})`; txt($('hFever').lastElementChild, f ? '大豊作タイム！' : '大豊作ゲージ');
+    if (day.boss) { const B = day.boss; $('hBoss').firstElementChild.style.transform = `scaleX(${Math.max(0, B.hp / B.max)})`; txt($('hBoss').lastElementChild, `${day.S.boss} ${Math.ceil(B.hp / B.max * 100)}%`); }
   }
 
   // ---- 終わり ----
@@ -190,9 +190,9 @@
   function resume() { const s = read(slot), base = C.newGame(s.G.heir); G = Object.assign(base, s.G, { lv: Object.assign(base.lv, s.G.lv) }); C.migrate(G, s.G.v); last = s.last; pick = s.pick || 0; demo = null; V.drop(); if (G.cleared && !G.seen) ending(); else toBarn(); }
   $('bReb').onclick = () => rebirth(); $('bGo').onclick = () => go(false); $('bBoss').onclick = () => go(true); $('dusk').onclick = leaveDusk; $('bEnd').onclick = e => { if (mode === 'day' && !(day.boss && day.boss.down)) { day.over = true; } e.currentTarget.blur(); };
   const pause = p => { paused = p; stick = V.stick = null; $('menu').hidden = !p; down = false; for (const k in keys) keys[k] = 0; Snd.hush(p); }; $('bMenu').onclick = $('bMenu2').onclick = e => { e.currentTarget.blur(); pause(true); }; $('bBack').onclick = () => pause(false); $('bQuit').onclick = () => { pause(false); save(true); demo = null; title(); };
-  const apply = () => { Snd.se = opt.se; Snd.bg = opt.bg; Snd.vol(); V.shake = opt.shake; };
-  const knobs = () => { $('vSe').value = opt.se; $('vBg').value = opt.bg; $('oShake').checked = opt.shake; $('oAuto').checked = opt.auto; }, tune = () => { apply(); Save.putOpt(); };
-  knobs(); $('vSe').oninput = e => { opt.se = +e.target.value; tune(); }; $('vBg').oninput = e => { opt.bg = +e.target.value; tune(); }; $('oShake').onchange = e => { opt.shake = e.target.checked; tune(); }; $('oAuto').onchange = e => { opt.auto = e.target.checked; tune(); };
+  const apply = () => { Snd.se = opt.se; Snd.bg = opt.bg; Snd.vol(); V.shake = opt.shake; const eco = touch && !opt.smooth; if (V.eco !== eco) { V.eco = Snd.eco = eco; V.q = 1; V.size(); } };
+  const knobs = () => { $('vSe').value = opt.se; $('vBg').value = opt.bg; $('oShake').checked = opt.shake; $('oAuto').checked = opt.auto; $('oSmooth').checked = !!opt.smooth; }, tune = () => { apply(); Save.putOpt(); };
+  knobs(); $('vSe').oninput = e => { opt.se = +e.target.value; tune(); }; $('vBg').oninput = e => { opt.bg = +e.target.value; tune(); }; $('oShake').onchange = e => { opt.shake = e.target.checked; tune(); }; $('oAuto').onchange = e => { opt.auto = e.target.checked; tune(); }; $('oSmooth').onchange = e => { opt.smooth = e.target.checked; tune(); };
 
   // ---- 保存のようす ----
   const SAY = {
@@ -219,14 +219,14 @@
 
   function bot(q, dt) { const d = q.day, m = d.me; q.think -= dt; if (q.think <= 0) { q.think = .5; const p = d.ripeNear(m.x + Math.random() * 500 - 250, m.y + Math.random() * 300 - 150, 20); if (p) { q.tx = p.x; q.ty = p.y; } } const x = q.tx - m.x, y = q.ty - m.y, L = Math.hypot(x, y); return { dx: L > 40 ? x / L : 0, dy: L > 40 ? y / L : 0, mx: q.tx, my: q.ty, swing: true }; }
   function frame(now) {
-    requestAnimationFrame(frame); const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; if (paused || document.hidden || side.matches) return; clock += dt;
+    requestAnimationFrame(frame); if (V.eco && now - prev < 28) return; /* 省電力: 1秒30コマ。畑の計算は60刻みのまま */ const dt = Math.min(.05, (now - prev) / 1000 || 0); prev = now; if (paused || document.hidden || side.matches) return; clock += dt;
     if (G && (mode === 'day' || mode === 'dusk' || mode === 'barn') && !G.cleared) G.time += dt;
     if (mode === 'barn') { const m = G.time | 0; if (m !== barn.t) { barn.t = m; result(); } return; }
     if (!day) return;
-    if (mode === 'day') { inp.dx = (keys.KeyD || 0) - (keys.KeyA || 0); inp.dy = (keys.KeyS || 0) - (keys.KeyW || 0); inp.swing = down || opt.auto; if (touch) { if (stick) { const x = stick.x - stick.x0, y = stick.y - stick.y0, L = Math.hypot(x, y); if (L > 9) { inp.dx = x / L; inp.dy = y / L; } } if ((aimT -= dt) <= 0) { aimT = .1; day.autoAim(inp); } } }
-    if (mode !== 'dusk') { const i = demo ? bot(demo, dt) : inp; acc += dt; while (acc > 1 / 60) { day.step(1 / 60, i); acc -= 1 / 60; } }
+    if (mode === 'day') { inp.dx = (keys.KeyD || 0) - (keys.KeyA || 0); inp.dy = (keys.KeyS || 0) - (keys.KeyW || 0); inp.swing = down || opt.auto; if (touch) { if (stick) { const x = stick.x - stick.x0, y = stick.y - stick.y0, L = Math.hypot(x, y); if (L > 9) { inp.dx = x / L; inp.dy = y / L; } } } }
+    if (mode !== 'dusk') { const i = demo ? bot(demo, dt) : inp; acc += dt; while (acc > 1 / 60) { if (touch && !demo && --aimN <= 0) { aimN = 6; day.autoAim(inp); } day.step(1 / 60, i); acc -= 1 / 60; } /* 照準も計算の刻みに合わせ、コマ数で収穫量が変わらないようにする */ }
     V.events(day.ev); V.mark = mode === 'day'; V.draw(dt, mode === 'day' && inp, clock);
-    if (mode === 'day') { hud(); if (day.over) endDay(); } else if (mode === 'dusk') { duskT += dt; if (duskT > (last.boss ? 3.2 : 2.1)) leaveDusk(); }
+    if (mode === 'day') { if ((hudT -= dt) <= 0 || day.over) { hudT = .1; hud(); } if (day.over) endDay(); } else if (mode === 'dusk') { duskT += dt; if (duskT > (last.boss ? 3.2 : 2.1)) leaveDusk(); }
   }
   document.documentElement.style.setProperty('--aim', `url("data:image/svg+xml,${encodeURIComponent(V.cursor(40))}") 20 20, crosshair`);
   Art.load(); V.init($('cv')); build(); Art.keep(); apply(); title(); saying(); Save.start(); requestAnimationFrame(frame);

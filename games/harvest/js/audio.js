@@ -29,7 +29,8 @@
     fever: [0, t => { [0, 1, 2, 3, 4, 5, 6, 7].forEach((k, i) => tone(note(k, 523), t + i * .045, .3, .2)); hiss(t, .9, .16, 1000, .8, 7000); }], win: [0, t => { [0, 2, 4, 5, 4, 5, 7, 10].forEach((k, i) => { tone(note(k, 523), t + i * .12, .4, .24); tone(note(k, 262), t + i * .12, .4, .16); }); }],
     art: [0, t => { [0, 4, 2, 5, 7].forEach((k, i) => tone(note(k, 440), t + i * .09, .6, .2, 'sine')); hiss(t, 1, .1, 2000, 1, 8000); }], tick: [.1, t => tone(880, t, .05, .1, 'square')],
   };
-  Snd.play = (k, a) => { if (!ac || !Snd.on || Snd.se <= 0) return; const [gap, fn] = FX[k], t = ac.currentTime; if (last[k] && t - last[k] < gap) return; last[k] = t; fn(t + .002, a); };
+  const MANY = new Set(['reap', 'gold', 'pop', 'bolt', 'swing', 'thud']); // 省電力のとき、重なって聞き分けられない細かい音は間引く
+  Snd.play = (k, a) => { if (!ac || !Snd.on || Snd.se <= 0) return; const [gap, fn] = FX[k], t = ac.currentTime; if (last[k] && t - last[k] < gap * (Snd.eco && MANY.has(k) ? 1.8 : 1)) return; last[k] = t; fn(t + .002, a); };
   // BGM: ペンタトニックの旋律をその場で組み立てる
   let next = 0, step = 0, song = 0, fast = 1; const KEYS = [262, 294, 247, 220, 277], BASS = [[0, 0, 3, 3, 1, 1, 4, 4], [0, 4, 3, 4, 0, 4, 3, 0], [0, 0, 1, 1, 3, 3, 4, 4], [0, 3, 0, 3, 1, 4, 0, 0], [0, 1, 3, 4, 0, 1, 3, 4]];
   const RIFF = [[4, , 5, 4, , 2, 4, , 5, , 7, 5, 4, , 2, ,], [2, 4, 5, , 4, 5, 7, , 5, 4, 2, , 0, 2, 4, ,], [5, , , 4, 5, , 7, , 9, , 7, , 5, 4, , ,], [7, , 5, , 4, , 2, , 4, , , 5, 2, , , ,], [4, 5, 7, 9, , 7, 5, , 7, 5, 4, , 5, , , ,]];
