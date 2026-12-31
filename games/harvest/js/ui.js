@@ -14,7 +14,7 @@
   const txt = (e, v) => { v = String(v); if (e.textContent !== v) e.textContent = v; }, cls = (e, v) => { if (e.className !== v) e.className = v; }, attr = (e, k, v) => { v = String(v); if (e.getAttribute(k) !== v) e.setAttribute(k, v); }, htm = (e, v) => { if (e.$h === v) return false; e.$h = v; e.innerHTML = v; return true; };
   const icons = root => root.querySelectorAll('[data-ic]').forEach(e => { e.style.backgroundImage = ic(e.dataset.ic); e.removeAttribute('data-ic'); });
   const save = now => { if (G) Save.put(slot, { G, last, pick }, now); }; // now: まとめずにすぐアカウント側へも書く
-  function show(m) { mode = m; Save.trace.mode = m; Save.trace.up = 0; if (m === 'barn') shape(); document.body.dataset.mode = m; for (const s of ['title', 'barn', 'end', 'dusk', 'reb']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
+  function show(m) { mode = m; Save.step(m); Save.trace.mode = m; Save.trace.up = 0; if (m === 'barn') shape(); document.body.dataset.mode = m; for (const s of ['title', 'barn', 'end', 'dusk', 'reb']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
 
   // ---- 納屋 ----
   const nodes = {}, colors = Object.fromEntries(D.BRANCHES.map(b => [b.id, b.color]));
@@ -55,7 +55,7 @@
     $('bUp').addEventListener('pointerdown', e => { if (e.button) return; act(sel); stop(); again(420); }); $('bUp').addEventListener('click', e => { if (e.detail === 0) act(sel); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $('bUp').addEventListener(k, stop); }
   function act(id, quiet) {
     if (mode !== 'barn') return false; const n = nodes[id]; let ok;
-    if (D.SK[id]) { ok = C.buy(G, id); if (ok) Save.trace.up++; if (ok) Snd.play('buy', G.lv[id]); } else { ok = C.takeArt(G, id); if (ok) Snd.play('art'); }
+    if (D.SK[id]) { ok = C.buy(G, id); if (ok) { Save.trace.up++; Save.step('+' + id); } if (ok) Snd.play('buy', G.lv[id]); } else { ok = C.takeArt(G, id); if (ok) Snd.play('art'); }
     if (ok) { n.classList.remove('hit'); void n.offsetWidth; n.classList.add('hit'); save(); if (small.matches) sel = id; barn(); tip(id); } else if (!quiet) Snd.play('no');
     return ok;
   }
@@ -104,11 +104,11 @@
   let fc = { key: '' };
   function foresee() {
     const i = pick, box = $('fc'), key = i + JSON.stringify([G.lv, G.arts, G.re.n, G.re.bl, G.day]); box.hidden = !!G.bossAt[i]; if (box.hidden) { fc = { key: '' }; return; } if (fc.key === key) return;
-    const same = fc.i === i && fc.day === G.day, old = same ? fc.v : null; clearTimeout(fc.tm); const me = fc = { key, i, day: G.day, v: old, tm: 0 }; if (old == null) { box.className = ''; $('fcT').textContent = '主の見込みを計算中'; $('fcB').style.transform = 'scaleX(0)'; }
+    const same = fc.i === i && fc.day === G.day, old = same ? fc.v : null; txt($('fcS'), `主への威力 ${mulT(C.effects(G).bossPow)}`); if (old != null && old >= G.bossLeft[i] * 1.15) { fc.key = key; return; } /* もう勝てる見込みなら計算し直さない */ clearTimeout(fc.tm); const me = fc = { key, i, day: G.day, v: old, tm: 0 }; if (old == null) { box.className = ''; $('fcT').textContent = '主の見込みを計算中'; $('fcB').style.transform = 'scaleX(0)'; }
     let run = null; const step = () => {
-      if (fc !== me || mode !== 'barn') { if (fc === me) fc = { key: '' }; return; } run ||= C.forecast(G, i); const r = run(7); if (r === null) { me.tm = setTimeout(step, 0); return; }
-      const v = me.v = Math.max(r, old || 0), left = G.bossLeft[i], win = v >= left * 1.15, pc = Math.min(99, Math.floor(v / left * 100)); $('fcT').textContent = win ? '主を収穫できそう！' : `主の見込み ${pc}%`; $('fcB').style.transform = `scaleX(${Math.min(1, v / left)})`; box.className = win ? 'win' : ''; $('fcS').textContent = `主への威力 ${mulT(C.effects(G).bossPow)}`; if (old != null && v > old) { void box.offsetWidth; box.classList.add('up'); }
-    }; me.tm = setTimeout(step, old == null ? 180 : 450); // 連打のあいだは計算しない
+      if (fc !== me || mode !== 'barn') { if (fc === me) fc = { key: '' }; return; } if (!run) { run = C.forecast(G, i); Save.step('計算'); } const r = run(6); if (r === null) { me.tm = setTimeout(step, 12); return; } Save.step('計算済');
+      const v = me.v = Math.max(r, old || 0), left = G.bossLeft[i], win = v >= left * 1.15, pc = Math.min(99, Math.floor(v / left * 100)); $('fcT').textContent = win ? '主を収穫できそう！' : `主の見込み ${pc}%`; $('fcB').style.transform = `scaleX(${Math.min(1, v / left)})`; box.className = win ? 'win' : ''; if (old != null && v > old) { void box.offsetWidth; box.classList.add('up'); }
+    }; me.tm = setTimeout(step, old == null ? 180 : 900); // 連打のあいだは計算しない
   }
   function result() {
     const r = last, t = `${G.re.n ? `転生${G.re.n}回目・` : ''}${G.day}日目・${time(G.time)}`; if (!r) { htm($('gRes'), t); return; }
