@@ -15,31 +15,38 @@ const Save = (() => {
   const mem = [...Array(SLOTS).keys()].map(n => { const s = load(KEY(n)); return s && s.G ? Object.assign({ at: 1, base: 0 }, s) : null; });
   const on = { state() { }, change() { }, takeover() { }, move() { } };
   // here: ブラウザだけの場所 / wait: 確認中 / ok / late: つながらない / local: アカウントに保存できない / err: 保存に失敗
-  let state = window.claude && window.claude.use ? 'wait' : 'here', col = null, ready = false, active = -1, timer = 0, pulling = null;
-  const dirty = new Set(), busy = new Set(), mine = mem.map(e => new Set(e ? [...(e.sent || []), e.base] : [])), held = new Set(), id = k => k === 'meta' ? k : 's' + (k + 1);
+  let state = window.claude && window.claude.use ? 'wait' : 'here', col = null, ready = false, active = -1, timer = 0, since = 0, fails = 0, pulling = null;
+  const dirty = new Set(), busy = new Set(), mine = mem.map(e => new Set(e ? [...(e.sent || []), e.base] : [])), held = new Set(), id = k => k === 'meta' || k === 'log' ? k : 's' + (k + 1);
   const set = s => { if (state !== s) { state = s; on.state(s); } };
   const keepLocal = n => { const e = mem[n]; if (e && !e.del) store(KEY(n), Object.assign({}, e, { sent: [...mine[n]].slice(-30) })); else try { localStorage.removeItem(KEY(n)); } catch (x) { } };
 
   // ---- アカウント側へ書く（同じ文書へは1つずつ・続けて変わったらまとめて） ----
-  function queue(k, ms = 900) { if (!ready || !col || held.has(k)) return; dirty.add(k); clearTimeout(timer); timer = setTimeout(flush, ms); }
+  function queue(k, ms = 900) { if (!ready || !col || held.has(k)) return; if (!dirty.size) since = Date.now(); dirty.add(k); clearTimeout(timer); timer = setTimeout(flush, Math.max(0, Math.min(ms, since + 3000 - Date.now()))); } // 連打が続いても3秒ごとには書く
   function flush() { clearTimeout(timer); if (ready && col) for (const k of [...dirty]) if (!busy.has(k)) send(k); }
   async function send(k) {
-    const e = k === 'meta' ? null : mem[k]; dirty.delete(k); if (k !== 'meta' && !e) return; busy.add(k); const at = e && e.at; if (e) { mine[k].add(at); keepLocal(k); }
-    const body = !e ? { meta: JSON.stringify(meta), opt: JSON.stringify(opt) } : e.del ? { at, del: true } : { at, body: JSON.stringify({ G: e.G, last: e.last, pick: e.pick }) }, late = new Promise((r, no) => setTimeout(() => no({ code: 'unavailable' }), 20000)); // 返事が来ないまま止まらないよう、20秒で失敗とみなしてやり直す
-    try { await Promise.race([col.doc(id(k)).set(body), late]); if (e && mem[k] && mine[k].has(at)) { mem[k].base = at; keepLocal(k); } set('ok'); }
+    const e = k === 'meta' || k === 'log' ? null : mem[k]; dirty.delete(k); if (k !== 'meta' && k !== 'log' && !e) return; busy.add(k); const at = e && e.at; if (e) { mine[k].add(at); keepLocal(k); }
+    const body = k === 'log' ? { log: JSON.stringify(log) } : !e ? { meta: JSON.stringify(meta), opt: JSON.stringify(opt) } : e.del ? { at, del: true } : { at, on: { mode: trace.mode, up: trace.up, run: Math.round((Date.now() - born) / 1000) }, body: JSON.stringify({ G: e.G, last: e.last, pick: e.pick }) }, late = new Promise((r, no) => setTimeout(() => no({ code: 'unavailable' }), 20000)); // 返事が来ないまま止まらないよう、20秒で失敗とみなしてやり直す
+    try { await Promise.race([col.doc(id(k)).set(body), late]); if (e && mem[k] && mine[k].has(at)) { mem[k].base = at; keepLocal(k); } fails = 0; set('ok'); }
     catch (x) {
       const c = x && x.code; if (c === 'invalid_argument' || c === 'not_granted' || c === 'capability_disabled' || c === 'capability_removed') { col = null; set('local'); }
-      else { dirty.add(k); set('err'); clearTimeout(timer); timer = setTimeout(flush, 8000); }
+      else { dirty.add(k); if (++fails > 1) set('err'); else note('save', c || x); clearTimeout(timer); timer = setTimeout(flush, fails > 1 ? 8000 : 2500); } // 一度だけの失敗は、静かにやり直す
     }
     busy.delete(k); if (dirty.has(k) && state === 'ok') queue(k);
   }
+
+  // ---- 不具合の記録 ---- 起きたことを、本人のアカウント側に最後の20件だけ残す（原因を調べるため）
+  const trace = { mode: 'title', up: 0 }, born = Date.now(); let log = [], told = 0;
+  function note(kind, x) { if (told > 12) return; told++; log.push({ t: new Date().toISOString(), kind, what: String(x && x.stack || x && x.message || x).slice(0, 400), mode: trace.mode, up: trace.up, run: Math.round((Date.now() - born) / 1000), w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 160) }); log = log.slice(-20); queue('log', 0); }
+  addEventListener('error', e => note('error', e.error || e.message)); addEventListener('unhandledrejection', e => note('reject', e.reason));
 
   // ---- アカウント側を読んで合わせる ----
   function merge(docs, first) {
     const cloud = {}; for (const d of docs) cloud[d.id] = d.data();
     const live = n => { const c = cloud[id(n)]; return c && !c.del ? c : null; };
     const adopt = n => { const c = cloud[id(n)]; mine[n] = new Set([c.at]); mem[n] = c.del ? null : Object.assign(JSON.parse(c.body), { at: c.at, base: c.at }); keepLocal(n); };
-    held.clear();
+    held.clear(); if (first && cloud.log) try { log = JSON.parse(cloud.log.log).concat(log).slice(-20); } catch (x) { }
+    // 直前まで保存していたのに開き直した = 画面が落ちたかもしれない
+    if (first) { const c = Object.entries(cloud).filter(([k, v]) => k[0] === 's' && !v.del).map(([, v]) => v).sort((a, b) => b.at - a.at)[0]; if (c && c.on && Date.now() - c.at < 40000) note('reopen', `${c.on.mode} up${c.on.up} run${c.on.run} ${Math.round((Date.now() - c.at) / 1000)}s`); if (told) queue('log'); }
     for (let n = 0; n < SLOTS; n++) {
       const c = cloud[id(n)], l = mem[n]; if (!c) { if (l && !l.del) queue(n); continue; } if (!l) { if (!c.del) adopt(n); continue; }
       if (mine[n].has(c.at) || c.at === l.at) l.base = c.at;
@@ -76,7 +83,7 @@ const Save = (() => {
   addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else if (ready) pull(); });
 
   return {
-    SLOTS, meta, opt, on, start, flush, blank: !optHere, // blank: このブラウザには何も残っていなかった
+    SLOTS, meta, opt, on, trace, start, flush, blank: !optHere, // blank: このブラウザには何も残っていなかった
     get state() { return state; }, get held() { return held.has(active); },
     set active(n) { active = n; },
     read: n => mem[n] && !mem[n].del ? copy(mem[n]) : null,

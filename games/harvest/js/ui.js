@@ -10,9 +10,11 @@
   const time = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s % 60).padStart(2, '0'); };
   const jpTime = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + '時間' : '') + m + '分' + String(Math.floor(s % 60)).padStart(2, '0') + '秒'; };
   const url = {}, ic = id => url[id] ||= `url(${Art.icon(id, 128).toDataURL()})`;
+  // 変わった所だけ書きかえる（強化の連打で画面全体を作り直すと、iPhoneの負担が大きい）
+  const txt = (e, v) => { v = String(v); if (e.textContent !== v) e.textContent = v; }, cls = (e, v) => { if (e.className !== v) e.className = v; }, attr = (e, k, v) => { v = String(v); if (e.getAttribute(k) !== v) e.setAttribute(k, v); }, htm = (e, v) => { if (e.$h === v) return false; e.$h = v; e.innerHTML = v; return true; };
   const icons = root => root.querySelectorAll('[data-ic]').forEach(e => { e.style.backgroundImage = ic(e.dataset.ic); e.removeAttribute('data-ic'); });
   const save = now => { if (G) Save.put(slot, { G, last, pick }, now); }; // now: まとめずにすぐアカウント側へも書く
-  function show(m) { mode = m; if (m === 'barn') shape(); document.body.dataset.mode = m; for (const s of ['title', 'barn', 'end', 'dusk', 'reb']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
+  function show(m) { mode = m; Save.trace.mode = m; Save.trace.up = 0; if (m === 'barn') shape(); document.body.dataset.mode = m; for (const s of ['title', 'barn', 'end', 'dusk', 'reb']) $(s).hidden = s !== m; $('hud').hidden = m !== 'day' && m !== 'dusk'; $('tip').hidden = true; }
 
   // ---- 納屋 ----
   const nodes = {}, colors = Object.fromEntries(D.BRANCHES.map(b => [b.id, b.color]));
@@ -44,16 +46,16 @@
   // スマホの納屋: 枝を1本ずつ見せ、選んだスキルの説明と「上げる」を下に出す
   let tab = 0, sel = 'h1';
   const best = br => { const a = D.SKILLS.filter(s => s.br === br && C.rowOpen(G, s) && G.lv[s.id] < s.max).sort((x, y) => C.cost(G, x.id) - C.cost(G, y.id))[0]; return (a || D.SKILLS.find(s => s.br === br)).id; };
-  function tabs() { document.querySelectorAll('#tabs button').forEach((t, i) => { const b = D.BRANCHES[i].id, ok = D.SKILLS.some(s => s.br === b && C.canBuy(G, s.id)) || D.ARTS.some(a => a.br === b && C.artState(G, a.id) === 'ok'); t.className = (i === tab ? 'on' : '') + (ok ? ' can' : ''); t.setAttribute('aria-pressed', i === tab); t.lastElementChild.textContent = 'Lv' + C.branchLv(G, b); }); }
+  function tabs() { document.querySelectorAll('#tabs button').forEach((t, i) => { const b = D.BRANCHES[i].id, ok = D.SKILLS.some(s => s.br === b && C.canBuy(G, s.id)) || D.ARTS.some(a => a.br === b && C.artState(G, a.id) === 'ok'); cls(t, (i === tab ? 'on' : '') + (ok ? ' can' : '')); attr(t, 'aria-pressed', i === tab); txt(t.lastElementChild, 'Lv' + C.branchLv(G, b)); }); }
   function detail(id) {
-    sel = id; for (const k in nodes) nodes[k].classList.toggle('sel', k === id); $('dt').innerHTML = info(id); const s = D.SK[id], b = $('bUp'), st = s ? '' : C.artState(G, id), ok = s ? C.canBuy(G, id) : st === 'ok', c = s ? C.cost(G, id) : 0;
-    b.className = ok ? 'ok' : ''; b.setAttribute('aria-disabled', !ok); b.innerHTML = s ? (G.lv[id] >= s.max ? '最大' : !C.rowOpen(G, s) ? `あと${D.ROW_NEED[s.row] - C.branchLv(G, s.br)}Lv<small>で解放</small>` : ok ? `上げる<small>${fmt(c)}</small>` : `${fmt(c)}<small>あと${fmt(Math.ceil(c - G.gold))}</small>`) : { own: '習得<small>ずみ</small>', ok: '習得する', seed: '種が<small>足りません</small>', lock: `あと${Math.max(1, D.ART_NEED - C.branchLv(G, D.ARTS.find(a => a.id === id).br))}Lv<small>で解放</small>` }[st];
+    sel = id; for (const k in nodes) nodes[k].classList.toggle('sel', k === id); htm($('dt'), info(id)); const s = D.SK[id], b = $('bUp'), st = s ? '' : C.artState(G, id), ok = s ? C.canBuy(G, id) : st === 'ok', c = s ? C.cost(G, id) : 0;
+    cls(b, ok ? 'ok' : ''); attr(b, 'aria-disabled', !ok); htm(b, s ? (G.lv[id] >= s.max ? '最大' : !C.rowOpen(G, s) ? `あと${D.ROW_NEED[s.row] - C.branchLv(G, s.br)}Lv<small>で解放</small>` : ok ? `上げる<small>${fmt(c)}</small>` : `${fmt(c)}<small>あと${fmt(Math.ceil(c - G.gold))}</small>`) : { own: '習得<small>ずみ</small>', ok: '習得する', seed: '種が<small>足りません</small>', lock: `あと${Math.max(1, D.ART_NEED - C.branchLv(G, D.ARTS.find(a => a.id === id).br))}Lv<small>で解放</small>` }[st]);
   }
   { let hold = 0; const stop = () => { clearTimeout(hold); hold = 0; }, again = ms => { hold = setTimeout(() => { if (D.SK[sel] && act(sel, true)) again(150); }, ms); };
     $('bUp').addEventListener('pointerdown', e => { if (e.button) return; act(sel); stop(); again(420); }); $('bUp').addEventListener('click', e => { if (e.detail === 0) act(sel); }); for (const k of ['pointerup', 'pointercancel', 'pointerleave']) $('bUp').addEventListener(k, stop); }
   function act(id, quiet) {
     if (mode !== 'barn') return false; const n = nodes[id]; let ok;
-    if (D.SK[id]) { ok = C.buy(G, id); if (ok) Snd.play('buy', G.lv[id]); } else { ok = C.takeArt(G, id); if (ok) Snd.play('art'); }
+    if (D.SK[id]) { ok = C.buy(G, id); if (ok) Save.trace.up++; if (ok) Snd.play('buy', G.lv[id]); } else { ok = C.takeArt(G, id); if (ok) Snd.play('art'); }
     if (ok) { n.classList.remove('hit'); void n.offsetWidth; n.classList.add('hit'); save(); if (small.matches) sel = id; barn(); tip(id); } else if (!quiet) Snd.play('no');
     return ok;
   }
@@ -73,26 +75,27 @@
   }
   function hits(i) { const E = C.effects(G), S = D.STAGES[i], best = Math.max(E.ph, E.hens || E.bees || E.tractor ? E.pf * 1.3 : 0, E.bolt || E.wind || E.stars ? E.pw : 0); return Math.ceil(S.hp * D.RE.hard(G.re.n, i) * 1.3 * E.soft / best); }
   function barn() {
-    $('gGold').textContent = fmt(G.gold);
-    for (const s of D.SKILLS) { const n = nodes[s.id], l = G.lv[s.id], open = C.rowOpen(G, s), max = l >= s.max; n.className = 'nd' + (l ? ' own' : '') + (max ? ' max' : '') + (!open ? ' lock' : C.canBuy(G, s.id) ? ' ok' : '') + (n.classList.contains('hit') ? ' hit' : ''); n.children[1].textContent = max ? '最大' : fmt(C.cost(G, s.id)); n.children[2].textContent = l; n.children[2].hidden = !l; n.setAttribute('aria-label', `${s.name} レベル${l}`); }
-    for (const a of D.ARTS) { const n = nodes[a.id], st = C.artState(G, a.id); n.className = 'nd art' + (st === 'own' ? ' own' : st === 'lock' ? ' lock' : st === 'ok' ? ' ok' : '') + (n.classList.contains('hit') ? ' hit' : ''); n.children[1].textContent = st === 'own' ? '習得' : '奥義'; n.children[2].hidden = true; n.setAttribute('aria-label', '奥義 ' + a.name); }
+    txt($('gGold'), fmt(G.gold));
+    for (const s of D.SKILLS) { const n = nodes[s.id], l = G.lv[s.id], open = C.rowOpen(G, s), max = l >= s.max; cls(n, 'nd' + (l ? ' own' : '') + (max ? ' max' : '') + (!open ? ' lock' : C.canBuy(G, s.id) ? ' ok' : '') + (n.classList.contains('sel') ? ' sel' : '') + (n.classList.contains('hit') ? ' hit' : '')); txt(n.children[1], max ? '最大' : fmt(C.cost(G, s.id))); txt(n.children[2], l); n.children[2].hidden = !l; attr(n, 'aria-label', `${s.name} レベル${l}`); }
+    for (const a of D.ARTS) { const n = nodes[a.id], st = C.artState(G, a.id); cls(n, 'nd art' + (st === 'own' ? ' own' : st === 'lock' ? ' lock' : st === 'ok' ? ' ok' : '') + (n.classList.contains('sel') ? ' sel' : '') + (n.classList.contains('hit') ? ' hit' : '')); txt(n.children[1], st === 'own' ? '習得' : '奥義'); n.children[2].hidden = true; attr(n, 'aria-label', '奥義 ' + a.name); }
     document.querySelectorAll('.vine').forEach(v => {
-      const b = v.dataset.b, L = C.branchLv(G, b); v.querySelector('h3 small').textContent = 'Lv' + L; const top = [0, ...D.ROW_NEED.slice(1)].filter(x => L >= x).length; const g = v.querySelector('.g'); g.style.clipPath = `inset(${L >= D.ART_NEED && top >= 3 ? (top === 4 ? 0 : 22) : 100 - (L ? [22, 42, 62, 100][top - 1] : 5)}% -20px -20px)`;
+      const b = v.dataset.b, L = C.branchLv(G, b); if (v.$L === L) return; v.$L = L; v.querySelector('h3 small').textContent = 'Lv' + L; const top = [0, ...D.ROW_NEED.slice(1)].filter(x => L >= x).length; const g = v.querySelector('.g'); g.style.clipPath = `inset(${L >= D.ART_NEED && top >= 3 ? (top === 4 ? 0 : 22) : 100 - (L ? [22, 42, 62, 100][top - 1] : 5)}% -20px -20px)`;
       let shown = false; for (const r of [...v.querySelectorAll('.row')].reverse()) { r.querySelector('.need')?.remove(); const need = r.dataset.r === 'art' ? D.ART_NEED : D.ROW_NEED[r.dataset.r]; if (L < need && !shown) { r.insertAdjacentHTML('beforeend', `<span class="need">あと${need - L}Lvで解放</span>`); if (r.dataset.r !== 'art') shown = r.dataset.r !== '2'; } }
     });
-    const S = $('gSeeds'); S.classList.toggle('have', G.seeds > 0); S.innerHTML = G.bossAt.length ? `<i class="ic" data-ic="seed"></i><span>奥義の種 </span>${G.seeds}` : ''; icons(S);
+    const S = $('gSeeds'); S.classList.toggle('have', G.seeds > 0); if (htm(S, G.bossAt.length ? `<i class="ic" data-ic="seed"></i><span>奥義の種 </span>${G.seeds}` : '')) icons(S);
     $('bReb').hidden = !G.cleared; if (pick > G.open) pick = G.open;
     document.querySelectorAll('.land').forEach((l, i) => {
-      const s = D.STAGES[i], open = i <= G.open, done = !!G.bossAt[i], ready = open && C.bossReady(G, i); l.disabled = !open; l.className = 'land' + (i === pick ? ' on' : '') + (ready ? ' full' : '');
-      l.querySelector('.tx').innerHTML = !open ? '前の主を収穫すると開く' : `<span>${done ? '主は収穫ずみ' : ready ? '主があらわれた！' : `主まで${(s.quota - G.reaped[i]).toLocaleString()}個`}</span> <span>約${hits(i)}発でとれる</span>`; l.querySelector('.pg i').style.transform = `scaleX(${open ? Math.min(1, G.reaped[i] / s.quota) : 0})`;
+      const s = D.STAGES[i], open = i <= G.open, done = !!G.bossAt[i], ready = open && C.bossReady(G, i); l.disabled = !open; cls(l, 'land' + (i === pick ? ' on' : '') + (ready ? ' full' : ''));
+      htm(l.querySelector('.tx'), !open ? '前の主を収穫すると開く' : `<span>${done ? '主は収穫ずみ' : ready ? '主があらわれた！' : `主まで${(s.quota - G.reaped[i]).toLocaleString()}個`}</span> <span>約${hits(i)}発でとれる</span>`); l.querySelector('.pg i').style.transform = `scaleX(${open ? Math.min(1, G.reaped[i] / s.quota) : 0})`;
     });
-    const rdy = C.bossReady(G, pick), left = G.bossLeft[pick]; $('bBoss').hidden = !rdy; $('bBoss').textContent = left < 1 ? `主に再挑戦` : '主に挑む';
+    const rdy = C.bossReady(G, pick), left = G.bossLeft[pick]; $('bBoss').hidden = !rdy; txt($('bBoss'), left < 1 ? `主に再挑戦` : '主に挑む');
     const can = D.SKILLS.some(s => C.canBuy(G, s.id)), artOk = D.ARTS.some(a => C.artState(G, a.id) === 'ok');
-    $('hint').textContent = artOk ? '奥義の種があります。つるの先で奥義を選べます。' : rdy ? `${D.STAGES[pick].boss}に挑めます${left < 1 ? `（残り${Math.ceil(left * 100)}%から）` : ''}。勝てば次の畑へ。` : can ? '光っているスキルを買えます。長押しで続けて買えます。' : G.day === 1 ? 'まずは畑へ。一日が終わるとここに戻ります。' : near();
+    let h = artOk ? '奥義の種があります。つるの先で奥義を選べます。' : rdy ? `${D.STAGES[pick].boss}に挑めます${left < 1 ? `（残り${Math.ceil(left * 100)}%から）` : ''}。勝てば次の畑へ。` : can ? '光っているスキルを買えます。長押しで続けて買えます。' : G.day === 1 ? 'まずは畑へ。一日が終わるとここに戻ります。' : near();
     if (small.matches) {
-      const s = D.STAGES[pick]; if (!artOk && !rdy) $('hint').textContent = `${s.name}: ${G.bossAt[pick] ? '主は収穫ずみ' : `主まで${(s.quota - G.reaped[pick]).toLocaleString()}個`}・約${hits(pick)}発でとれる`;
-      $('hint').textContent = $('hint').textContent.replace('つるの先で奥義を選べます', 'いちばん上の段で選べます'); $('vines').scrollLeft = tab * $('vines').clientWidth; tabs(); detail(sel);
+      const s = D.STAGES[pick]; if (!artOk && !rdy) h = `${s.name}: ${G.bossAt[pick] ? '主は収穫ずみ' : `主まで${(s.quota - G.reaped[pick]).toLocaleString()}個`}・約${hits(pick)}発でとれる`;
+      h = h.replace('つるの先で奥義を選べます', 'いちばん上の段で選べます'); const V = $('vines'), x = tab * V.clientWidth; if (Math.abs(V.scrollLeft - x) > 1) V.scrollLeft = x; tabs(); detail(sel);
     }
+    txt($('hint'), h);
     result(); foresee();
   }
   // まだ何も買えないときは、いちばん近いスキルまでの残りを伝える
@@ -105,12 +108,12 @@
     let run = null; const step = () => {
       if (fc !== me || mode !== 'barn') { if (fc === me) fc = { key: '' }; return; } run ||= C.forecast(G, i); const r = run(7); if (r === null) { me.tm = setTimeout(step, 0); return; }
       const v = me.v = Math.max(r, old || 0), left = G.bossLeft[i], win = v >= left * 1.15, pc = Math.min(99, Math.floor(v / left * 100)); $('fcT').textContent = win ? '主を収穫できそう！' : `主の見込み ${pc}%`; $('fcB').style.transform = `scaleX(${Math.min(1, v / left)})`; box.className = win ? 'win' : ''; $('fcS').textContent = `主への威力 ${mulT(C.effects(G).bossPow)}`; if (old != null && v > old) { void box.offsetWidth; box.classList.add('up'); }
-    }; me.tm = setTimeout(step, 180);
+    }; me.tm = setTimeout(step, old == null ? 180 : 450); // 連打のあいだは計算しない
   }
   function result() {
-    const r = last, t = `${G.re.n ? `転生${G.re.n}回目・` : ''}${G.day}日目・${time(G.time)}`; if (!r) { $('gRes').textContent = t; return; }
+    const r = last, t = `${G.re.n ? `転生${G.re.n}回目・` : ''}${G.day}日目・${time(G.time)}`; if (!r) { htm($('gRes'), t); return; }
     let s = `${t}<br>きのうは <b>${r.count.toLocaleString()}個</b> 収穫、<b>+${fmt(r.sum)}</b>`; const x = []; if (r.bulk) x.push('まとめ売り ' + fmt(r.bulk)); if (r.interest) x.push('利息 ' + fmt(r.interest)); if (x.length) s += `（うち${x.join('・')}）`;
-    if (r.boss === 'lose') s += `。${D.STAGES[r.stage].boss}は残り${Math.ceil(r.left * 100)}%、次は${Math.ceil(r.carry * 100)}%から`; if (r.boss === 'win') s += `。${D.STAGES[r.stage].boss}を収穫！`; $('gRes').innerHTML = s;
+    if (r.boss === 'lose') s += `。${D.STAGES[r.stage].boss}は残り${Math.ceil(r.left * 100)}%、次は${Math.ceil(r.carry * 100)}%から`; if (r.boss === 'win') s += `。${D.STAGES[r.stage].boss}を収穫！`; htm($('gRes'), s);
   }
   function toBarn() { show('barn'); barn(); if (small.matches) $('vines').scrollTop = 1e4; Snd.song(pick); }
 

@@ -24,7 +24,7 @@
     pop: [.06, t => tone(240 + Math.random() * 160, t, .13, .24, 'sine', 90)], boom: [.12, t => { hiss(t, .5, .5, 700, .5, 80, 'lowpass'); tone(120, t, .45, .4, 'sine', 36); }],
     mole: [.2, t => tone(160, t, .16, .26, 'square', 420)], cows: [.5, t => { tone(196, t, .5, .16, 'sawtooth', 147); for (let i = 0; i < 9; i++) hiss(t + .15 + i * .11, .07, .22, 160, 1, 90, 'lowpass'); }],
     flash: [.15, t => { hiss(t, .3, .32, 5200, 3, 1200); tone(1318, t, .3, .1, 'sine', 2637); }], weak: [.08, t => tone(988, t, .14, .2, 'square', 1318)], thud: [.07, t => tone(150, t, .1, .24, 'sine', 70)],
-    buy: [0, (t, n = 0) => { [0, 2, 4].forEach((k, i) => tone(note(k + Math.min(6, n), 523), t + i * .055, .18, .2)); }], no: [.1, t => tone(150, t, .12, .13, 'square', 110)], hover: [.03, t => tone(660, t, .04, .05, 'sine')],
+    buy: [.09, (t, n = 0) => { [0, 2, 4].forEach((k, i) => tone(note(k + Math.min(6, n), 523), t + i * .055, .18, .2)); }], no: [.1, t => tone(150, t, .12, .13, 'square', 110)], hover: [.03, t => tone(660, t, .04, .05, 'sine')],
     go: [0, t => [0, 2, 4, 5].forEach((k, i) => tone(note(k), t + i * .08, .22, .22))], end: [0, t => [5, 4, 2, 0].forEach((k, i) => tone(note(k), t + i * .11, .3, .2))],
     fever: [0, t => { [0, 1, 2, 3, 4, 5, 6, 7].forEach((k, i) => tone(note(k, 523), t + i * .045, .3, .2)); hiss(t, .9, .16, 1000, .8, 7000); }], win: [0, t => { [0, 2, 4, 5, 4, 5, 7, 10].forEach((k, i) => { tone(note(k, 523), t + i * .12, .4, .24); tone(note(k, 262), t + i * .12, .4, .16); }); }],
     art: [0, t => { [0, 4, 2, 5, 7].forEach((k, i) => tone(note(k, 440), t + i * .09, .6, .2, 'sine')); hiss(t, 1, .1, 2000, 1, 8000); }], tick: [.1, t => tone(880, t, .05, .1, 'square')],
