@@ -38,7 +38,7 @@ const Save = (() => {
   const trace = { mode: 'title', up: 0 }, born = Date.now(); let log = [], told = 0;
   function note(kind, x) { if (told > 12) return; told++; log.push({ t: new Date().toISOString(), kind, what: String(x && x.stack || x && x.message || x).slice(0, 600), mode: trace.mode, up: trace.up, ver: VER, run: Math.round((Date.now() - born) / 1000), w: innerWidth, h: innerHeight, ua: navigator.userAgent.slice(0, 160) }); log = log.slice(-20); queue('log', 0); }
   // 足あと: 画面ごと落ちるとエラーも残らないので、直前にしていたことをこの画面の控え(sessionStorage)に残し、次に開いたとき不具合の記録へ移す
-  const VER = '1231d', TRAIL = 'marugoto.trail'; let trail = [], before = null; try { before = JSON.parse(sessionStorage.getItem(TRAIL)); } catch (x) { }
+  const VER = '1231e', TRAIL = 'marugoto.trail'; let trail = [], before = null; try { before = JSON.parse(sessionStorage.getItem(TRAIL)); } catch (x) { }
   function step(s) { const t = ((Date.now() - born) / 1000).toFixed(1), z = trail[trail.length - 1] || '', m = s[0] === '+' && z.match(/^([\d.]+)\+.*?(?:x(\d+)~.*)?$/); if (m) trail[trail.length - 1] = `${m[1]}${s}x${(+m[2] || 1) + 1}~${t}`; else trail.push(t + s); if (trail.length > 24) trail.shift(); /* 続けた強化は1つにまとめる */ try { sessionStorage.setItem(TRAIL, JSON.stringify(trail)); } catch (x) { } }
   step('open'); addEventListener('pagehide', () => step('bye')); document.addEventListener('visibilitychange', () => step(document.hidden ? 'hide' : 'show'));
   addEventListener('error', e => note('error', e.error || e.message)); addEventListener('unhandledrejection', e => note('reject', e.reason));
@@ -63,7 +63,7 @@ const Save = (() => {
     }
     const m = cloud.meta, was = m && m.meta, C = m && m.meta ? JSON.parse(m.meta) : {}, low = (a, b) => a == null ? b ?? null : b == null ? a : Math.min(a, b);
     if ((C.runs || []).length && ((C.clears || 0) > meta.clears || !meta.runs.length)) meta.runs = C.runs;
-    meta.clears = Math.max(meta.clears, C.clears || 0); meta.best = low(meta.best, C.best); const re = low(meta.bestRe, C.bestRe); if (re != null) meta.bestRe = re; store(META, meta);
+    meta.clears = Math.max(meta.clears, C.clears || 0); meta.best = low(meta.best, C.best); const re = low(meta.bestRe, C.bestRe); if (re != null) meta.bestRe = re; const lw = low(meta.minLv, C.minLv); if (lw != null) meta.minLv = lw; for (const k in C.bind || {}) (meta.bind ||= {})[k] = low(meta.bind[k], C.bind[k]); store(META, meta);
     if (first && !optHere && m && m.opt) { Object.assign(opt, JSON.parse(m.opt)); store(OPT, opt); }
     return m || meta.clears || optHere ? JSON.stringify(meta) !== was : false;
   }

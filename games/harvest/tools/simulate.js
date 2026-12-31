@@ -33,6 +33,9 @@ const STYLES = {
   おてんき: { h: .3, f: .15, w: 1.6, b: 1, c: .9, arts: ['W2', 'W1', 'B1', 'B2'] },
   はじける: { h: .9, f: .1, w: .1, b: 1.8, c: .7, arts: ['B1', 'B2', 'H1', 'C1'] },
   あきない: { h: 1, f: .1, w: .1, b: .9, c: 1.6, arts: ['C1', 'C2', 'H1', 'H2'] },
+  // 縛り: 決めた枝しか上げない
+  なかま縛り: { f: 1, b: 1, c: .9, arts: ['F1', 'F2', 'B1', 'B2'] }, 手しごと縛り: { h: 1, b: 1, c: .9, arts: ['H1', 'H2', 'B1', 'B2'] }, おてんき縛り: { w: 1, b: 1, c: .9, arts: ['W2', 'W1', 'B1', 'B2'] },
+  なかま一筋: { f: 1, arts: ['F1', 'F2'] }, 手しごと一筋: { h: 1, arts: ['H1', 'H2'] }, おてんき一筋: { w: 1, arts: ['W2', 'W1'] },
   ごちゃまぜ: { h: 1, f: 1, w: 1, b: 1, c: 1, arts: ['F1', 'W2', 'H1', 'B1'] },
 };
 function shop(G, P, rnd) {
@@ -41,7 +44,7 @@ function shop(G, P, rnd) {
   for (let guard = 0; guard < 400; guard++) {
     let pick = null, best = -1;
     for (const s of D.SKILLS) {
-      if (!C.canBuy(G, s.id)) continue; const c = C.cost(G, s.id);
+      if (!st[s.br] || !C.canBuy(G, s.id)) continue; const c = C.cost(G, s.id);
       let v = GAIN[s.id] * st[s.br]; v = v ** (1 + P.wise) / (c / (G.gold + 1) + .02) ** (.35 + .9 * P.wise) * (P.wise > .8 ? 1 : .3 + rnd() * (2.5 - P.wise * 1.5));
       if (v > best) { best = v; pick = s.id; }
     }
@@ -88,7 +91,7 @@ if (!isMainThread) {
   // node tools/simulate.js [回数] [型|-] [腕前|-] [log]
   const n = +process.argv[2] || 2, only = process.argv[3] || '-', lvOnly = process.argv[4] || '-', log = process.argv[5] === 'log';
   const jobs = [], res = {};
-  for (const ln of Object.keys(LEVELS)) for (const st of Object.keys(STYLES)) if ((only === '-' || only === st) && (lvOnly === '-' || lvOnly === ln)) for (let i = 0; i < n; i++) jobs.push({ ln, st, seed: 100 + i * 7, log });
+  for (const ln of Object.keys(LEVELS)) for (const st of Object.keys(STYLES)) if ((only === st || !/縛り|一筋/.test(st)) && (only === '-' || only === st) && (lvOnly === '-' || lvOnly === ln)) for (let i = 0; i < n; i++) jobs.push({ ln, st, seed: 100 + i * 7, log });
   const all = [...jobs]; let live = 0; const cpu = Math.max(1, Math.min(8, require('os').cpus().length));
   const next = () => {
     if (!jobs.length) { if (!live) for (const { ln, st, seed } of all) { if (seed !== 100) continue; const rs = res[ln + st]; console.log(ln, st.padEnd(6, '　'), (rs.reduce((a, r) => a + r.min, 0) / n).toFixed(0) + '分', '日数', (rs.reduce((a, r) => a + r.day, 0) / n).toFixed(0), rs.map(r => (r.ok ? '' : '未クリア ') + r.marks.join('/')).join(' | ')); } return; }

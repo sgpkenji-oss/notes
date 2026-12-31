@@ -29,6 +29,7 @@
   }
   function takeArt(G, id) { if (artState(G, id) !== 'ok') return false; G.seeds--; G.arts.push(id); return true; }
 
+  function bossPow(G) { const lv = D.SKILLS.reduce((a, s) => a + G.lv[s.id], 0); return D.F.bossPow(lv + (D.LV_ALL - lv) * D.RE.vet(G.re.n)); }
   function effects(G) {
     const L = G.lv, A = id => G.arts.includes(id), F = D.F, R = G.re, B = id => R.bl[id] || 0;
     const pow = D.RE.pow(R.n) * 1.8 ** B('pow'), spd = 1 + .2 * B('spd');
@@ -45,7 +46,7 @@
       popP: F.pop(L.b6) + (A('B1') ? .15 : 0), popR: 66 * (A('B1') ? 1.5 : 1), popD: F.popDmg(L.b6),
       fever: F.fever(L.b7), fgain: F.fgain(L.b7) * (1 + .5 * B('fev')), fval: F.fval(L.b7), ripen: L.b7 > 0, soft: F.soft(L.b8),
       value: 1.14 ** L.b3 * 1.12 ** L.c1 * (1 + F.fame(L.c8) * G.bossAt.length) * D.RE.val(R.n) * 2 ** B('val') * (A('C2') ? 1 + .15 * Math.floor(Math.log10(Math.max(1, G.gold)) + 1) : 1),
-      len: 30 + 2.5 * L.c2 + 5 * B('day'), rateI: .02 * L.c4, season: F.season(L.c5), bulk: F.bulk(L.c6), bossPow: F.bossPow(D.SKILLS.reduce((a, s) => a + L[s.id], 0)), early: L.c7, dusk: A('C1'), fame: L.c8 > 0,
+      len: 30 + 2.5 * L.c2 + 5 * B('day'), rateI: .02 * L.c4, season: F.season(L.c5), bulk: F.bulk(L.c6), bossPow: bossPow(G), early: L.c7, dusk: A('C1'), fame: L.c8 > 0,
       clone: A('H1'), flash: A('H2'), combine: A('F1'), godbolt: A('W1'), shower: A('W2'), eldorado: A('B2'),
     };
   }
@@ -61,7 +62,7 @@
       const [c, r] = E.plots; this.c0 = (this.M.COLS - c) / 2; this.r0 = 0; this.c1 = this.c0 + c; this.r1 = this.r0 + r;
       this.x0 = this.M.FX + this.c0 * TILE; this.x1 = this.M.FX + this.c1 * TILE; this.y0 = this.M.FY + this.r0 * TILE; this.y1 = this.M.FY + this.r1 * TILE;
       this.cx = (this.x0 + this.x1) / 2; this.cy = (this.y0 + this.y1) / 2;
-      this.boss = boss ? { x: this.cx, y: this.cy, r: 118, max: this.S.bossHp * this.hard, hp: this.S.bossHp * this.hard * G.bossLeft[stage], start: this.S.bossHp * this.hard * G.bossLeft[stage], a: 0, at: 4, hurt: 0, down: false } : null;
+      const bh = this.S.bossHp * this.hard; this.boss = boss ? { x: this.cx, y: this.cy, r: 118, max: bh, hp: bh * G.bossLeft[stage], start: bh * G.bossLeft[stage], a: 0, at: 4, hurt: 0, down: false } : null;
       this.grid = new Array(this.M.COLS * this.M.ROWS).fill(null); this.plots = [];
       for (let j = this.r0; j < this.r1; j++) for (let i = this.c0; i < this.c1; i++) {
         const p = { x: this.M.FX + (i + .5) * TILE, y: this.M.FY + (j + .5) * TILE, g: 1, k: 0, hp: 1, mhp: 1, gold: false, jumbo: false, hurt: 0, age: 9 };
@@ -331,6 +332,14 @@
   function bless(G, id) { const b = D.BLESS.find(b => b.id === id), l = G.re.bl[id] || 0, c = D.blessCost(b, l); if (l >= b.max || G.re.star < c) return false; G.re.star -= c; G.re.bl[id] = l + 1; return true; }
   const reborn = (G, heir, keep) => newGame(heir, { n: G.re.n + 1, star: G.re.star, bl: { ...G.re.bl }, keep: keep.slice(0, G.re.bl.art || 0) });
 
-  const Core = { forecast, migrate, newGame, noRe, pay, bless, reborn, cost, canBuy, buy, rowOpen, branchLv, artState, takeArt, effects, Day, bossReady };
+  // いま守れている縛り。家宝の Lv2 や引き継いだ奥義も「使った」に数える（ご利益で広がる畑だけは数えない）
+  function binds(G) {
+    const used = br => D.SKILLS.some(s => s.br === br && G.lv[s.id] > (s.id === 'b1' ? 3 * (G.re.bl.land || 0) : 0)) || G.arts.some(a => a[0].toLowerCase() === br);
+    const atk = ['h', 'f', 'w'].filter(used), base = used('b') || used('c'), out = [];
+    if (atk.length === 1) { if (!base) out.push(atk[0] + '2'); out.push(atk[0] + '1'); } if (!atk.length) out.push('none'); if (!G.arts.length) out.push('art');
+    return out;
+  }
+
+  const Core = { binds,  forecast, migrate, newGame, noRe, pay, bless, reborn, cost, canBuy, buy, rowOpen, branchLv, artState, takeArt, effects, Day, bossReady };
   if (typeof module !== 'undefined') module.exports = Core; else root.Core = Core;
 })(this);
