@@ -1,7 +1,7 @@
 // 畑の描画と演出。ルールは縦長の座標で動き、横長の画面では縦横を入れ替えて描く
 (function () {
   const TAU = Math.PI * 2, R = (a = 1, b = 0) => b + Math.random() * (a - b), { CELL, COLS, ROWS, CROPS, UNITS, PROPS } = D, W0 = COLS * CELL, H0 = ROWS * CELL;
-  const V = { q: 1, shake: true, wide: false, rate: 0, pick: null, sel: null, drag: null };
+  const V = { q: 1, shake: true, wide: false, rate: 0, pick: null, sel: null };
   let cv, c, S, g, dpr = 1, k = 1, ox = 0, oy = 0, sw = 0, sh = 0, bg = document.createElement('canvas'), fly = [], dust = [], fx = [], txt = [], conf = [], quake = 0, clock = 0, barnJ = 0, recent = [], lite = false, flare = 0, blast = 0, clinkT = 0, pile = [];
   const X = (x, y) => V.wide ? y : x, Y = (x, y) => V.wide ? x : y;
   const propCol = k => PROPS[UNITS[k].prop].color;
@@ -58,7 +58,7 @@
     splash(e) { if (count('swirl') < (lite ? 7 : 16)) fx.push({ k: 'swirl', x: X(e.x, e.y), y: Y(e.x, e.y), r: e.r, t: 0, life: .3, a: R(6) }); }, stun(e) { if (count('star') < 14) fx.push({ k: 'star', x: X(e.x, e.y), y: Y(e.x, e.y) - 24, t: 0, life: .8 }); },
     ray(e) { const cx = Math.cos(e.a) * e.len, cy = Math.sin(e.a) * e.len; fx.push({ k: 'ray', x: X(e.u.x, e.u.y), y: Y(e.u.x, e.u.y), x2: X(e.u.x + cx, e.u.y + cy), y2: Y(e.u.x + cx, e.u.y + cy), w: e.w, col: tint(e.u), t: 0, life: .22 }); },
     dig(e) { const x = X(e.x, e.y), y = Y(e.x, e.y); if (count('mole') < 9) fx.push({ k: 'mole', x, y, r: e.r, t: 0, life: .5, col: tint(e.u) }); toss(lite ? 5 : 10, x, y, e.r * 4, S.dirt, 22, 160); Snd.play('mole'); mark(e.u, x, y); },
-    place(e) { fx.push({ k: 'ring', x: X(e.u.x, e.u.y), y: Y(e.u.x, e.u.y), col: '#ffffff', t: 0, life: .4, r: 60 }); toss(8, X(e.u.x, e.u.y), Y(e.u.x, e.u.y) + 24, 120, S.dirt, 14, 50); Snd.play('place'); e.u.pop = .3; }, move(e) { Snd.play('place'); e.u.pop = .3; }, sell() { Snd.play('gold'); },
+    place(e) { fx.push({ k: 'ring', x: X(e.u.x, e.u.y), y: Y(e.u.x, e.u.y), col: '#ffffff', t: 0, life: .4, r: 60 }); toss(8, X(e.u.x, e.u.y), Y(e.u.x, e.u.y) + 24, 120, S.dirt, 14, 50); Snd.play('place'); e.u.pop = .3; }, sell() { Snd.play('gold'); },
     link(e) { const x = (X(e.u.x, e.u.y) + X(e.v.x, e.v.y)) / 2, y = (Y(e.u.x, e.u.y) + Y(e.v.x, e.v.y)) / 2; for (let i = 0; i < 6; i++) dust.push({ im: S.heart, x, y, vx: R(120, -120), vy: -R(180, 60), t: 0, life: .8, s: 26 }); Snd.play('link'); },
     up(e) { e.u.pop = .35; const x = X(e.u.x, e.u.y), y = Y(e.u.x, e.u.y); fx.push({ k: 'ring', x, y, col: '#ffe45c', t: 0, life: .5, r: 80 }); toss(12, x, y, 220, S.gGold, 26, 60); Snd.play('buy', e.u.a + e.u.b); },
     leak(e) { fx.push({ k: 'ring', x: X(e.x, e.y), y: Y(e.x, e.y), col: '#ff5a4a', t: 0, life: .5, r: 90 }); boom(3); barnJ = .4; Snd.play('leak'); say('−' + Math.min(100, e.n), { x: X(e.x, e.y), y: Y(e.x, e.y) - 50, size: 34, col: '#ff8b7a', life: .8 }); },
@@ -88,7 +88,7 @@
     const T = CROPS[e.t], x = X(e.x, e.y), y = Y(e.x, e.y); let z = T.r * 2.55;
     if (T.boss) { const q = e.hit > 0 ? 'ouch' : 'smile'; z = 150; c.fillStyle = 'rgba(50,40,20,.25)'; c.beginPath(); c.ellipse(x, y + 52, 54, 16, 0, 0, TAU); c.fill(); img(S['boss' + g.si + q], x, y - 8 + Math.sin(clock * 5) * 4, z, z, Math.sin(clock * 3) * .06); const w = 120; c.fillStyle = Art.LINE; c.beginPath(); c.roundRect(x - w / 2 - 4, y - 96, w + 8, 18, 9); c.fill(); c.fillStyle = '#fff6e6'; c.beginPath(); c.roundRect(x - w / 2, y - 92, w, 10, 5); c.fill(); c.fillStyle = '#ff6b5a'; c.beginPath(); c.roundRect(x - w / 2, y - 92, Math.max(4, w * e.hp / e.max), 10, 5); c.fill(); return; }
     if (e.under) { img(S.mound, x, y + 4 + Math.sin(clock * 16 + e.id) * 1.5, 46, 28); return; }
-    if (T.leaf) z *= .74 + .26 * Math.min(1, e.leaf / T.leaf); if (T.grow) z *= 1 + .2 * Math.max(0, e.hp / e.max - 1) * 3;
+    if (T.leaf) z *= .74 + .26 * Math.min(1, e.leaf / T.leaf);
     if (e.sl > 0) { c.fillStyle = 'rgba(255,176,32,.75)'; c.beginPath(); c.ellipse(x, y + z * .36, z * .5, z * .2, 0, 0, TAU); c.fill(); } else { c.fillStyle = 'rgba(50,30,10,.22)'; c.beginPath(); c.ellipse(x, y + z * .4, z * .36, z * .13, 0, 0, TAU); c.fill(); }
     if (T.dash && e.tm % 3.4 < .55) { c.globalAlpha = .6; img(S.gGold, x, y, z * 2); c.globalAlpha = 1; }
     const a = T.roll || e.t === 'mikan' ? e.s / T.r * .5 : Math.sin(clock * 9 * T.sp + e.id) * .13, b = e.st > 0 ? 0 : Math.abs(Math.sin(clock * 9 * T.sp + e.id)) * 4; img(S[e.t], x, y - b, z, z, a);
@@ -118,15 +118,15 @@
     c.setTransform(1, 0, 0, 1, 0, 0); if (!g) return; let n0 = 0; for (const e of g.ev) if (e.k === 'reap') n0++; blast = Math.max(n0 / 9, blast * Math.exp(-dt * 7)); for (const e of g.ev) EV[e.k](e); g.ev.length = 0; if (n0 >= 12) boom(2 + n0 / 10);
     c.drawImage(bg, 0, 0); c.setTransform(dpr * k, 0, 0, dpr * k, dpr * (ox + R(nz, -nz)), dpr * (oy + R(nz, -nz)));
     // 選んでいるとき: 置けるマスと届く範囲
-    const act = V.pick || V.drag || V.sel; if (act) { const pul = .3 + .14 * Math.sin(performance.now() / 200); c.fillStyle = `rgba(255,248,170,${V.pick || V.drag ? pul + .16 : pul * .6})`; for (const [cc, rr] of g.C.free) if (!g.at(cc, rr)) { c.beginPath(); if (V.pick || V.drag) c.roundRect(X(cc, rr) * CELL + 5, Y(cc, rr) * CELL + 5, 70, 70, 14); else c.arc((X(cc, rr) + .5) * CELL, (Y(cc, rr) + .5) * CELL, 10, 0, TAU); c.fill(); } }
-    const range = (x, y, r, mn) => { c.beginPath(); c.arc(X(x, y), Y(x, y), r, 0, TAU); c.fillStyle = 'rgba(255,255,255,.2)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 3; c.stroke(); if (mn) { c.beginPath(); c.arc(X(x, y), Y(x, y), mn, 0, TAU); c.fillStyle = 'rgba(200,60,40,.2)'; c.fill(); c.strokeStyle = 'rgba(226,85,63,.9)'; c.stroke(); } }; if (V.sel && !V.drag) range(V.sel.x, V.sel.y, V.sel.st.range, UNITS[V.sel.k].min);
+    if (V.pick) { const pul = .3 + .14 * Math.sin(performance.now() / 200); c.fillStyle = `rgba(255,248,170,${pul + .16})`; for (const [cc, rr] of g.C.free) if (!g.at(cc, rr)) { c.beginPath(); c.roundRect(X(cc, rr) * CELL + 5, Y(cc, rr) * CELL + 5, 70, 70, 14); c.fill(); } }
+    const range = (x, y, r, mn) => { c.beginPath(); c.arc(X(x, y), Y(x, y), r, 0, TAU); c.fillStyle = 'rgba(255,255,255,.2)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 3; c.stroke(); if (mn) { c.beginPath(); c.arc(X(x, y), Y(x, y), mn, 0, TAU); c.fillStyle = 'rgba(200,60,40,.2)'; c.fill(); c.strokeStyle = 'rgba(226,85,63,.9)'; c.stroke(); } }; if (V.sel) range(V.sel.x, V.sel.y, V.sel.st.range, UNITS[V.sel.k].min);
     // 納屋と、収穫の山
     const pt = g.C.paths[0], b = pt.at(pt.L, {}), bx = X(b.x, b.y), by = Y(b.x, b.y), jx = barnJ ? R(6, -6) : 0; c.drawImage(S.barn, bx - 88 + jx, by - 112, 176, 167); const np = Math.min(90, Math.floor(Math.sqrt(g.harvest) * 1.5)); for (let i = 0; i < pile.length; i++) { const q = pile[i]; if (q.i === undefined) q.i = Math.floor(Math.random() * 90); if (q.i < np) img(S['j_' + q.t] || S[q.t], bx + q.x * .82, by + 62 + q.y * .5, 34, 34, q.a); }
     let lord = null; for (const e of g.foes) if (!e.dead && e.s > -10) { if (e.t === 'boss') lord = e; else drawFoe(e); } if (lord) drawFoe(lord); // 主は群れに埋もれないよう最後に描く
-    for (const [u, m] of g.pairs()) if (!g.noMix) rope(u, m); const us = g.units.slice().sort((a, z) => Y(a.x, a.y) - Y(z.x, z.y)); for (const u of us) { if (u.glow > 0) u.glow -= dt; if (u.pop > 0) u.pop -= real; if (V.drag && V.drag.u === u) c.globalAlpha = .35; drawUnit(u); c.globalAlpha = 1; }
+    for (const [u, m] of g.pairs()) if (!g.noMix) rope(u, m); const us = g.units.slice().sort((a, z) => Y(a.x, a.y) - Y(z.x, z.y)); for (const u of us) { if (u.glow > 0) u.glow -= dt; if (u.pop > 0) u.pop -= real; drawUnit(u); }
     for (const q of g.shots) drawShot(q);
     if (V.sel) { c.strokeStyle = '#fff'; c.lineWidth = 4; c.setLineDash([12, 8]); c.lineDashOffset = -performance.now() / 40; c.strokeRect(X(V.sel.x, V.sel.y) - 37, Y(V.sel.x, V.sel.y) - 37, 74, 74); c.setLineDash([]); }
-    const hov = V.drag || (V.pick && V.pick.c !== undefined ? V.pick : null); if (hov && g.can(hov.c, hov.r)) { const x = (hov.c + .5) * CELL, y = (hov.r + .5) * CELL, kd = hov.u ? hov.u.k : hov.k; range(x, y, hov.u ? hov.u.st.range : UNITS[kd].range, UNITS[kd].min); c.globalAlpha = .8; img(S['u_' + kd], X(x, y), Y(x, y) - (V.drag ? 12 : 0), 80); c.globalAlpha = 1; }
+    const hov = V.pick && V.pick.c !== undefined ? V.pick : null; if (hov && g.can(hov.c, hov.r)) { const x = (hov.c + .5) * CELL, y = (hov.r + .5) * CELL, kd = hov.k; range(x, y, UNITS[kd].range, UNITS[kd].min); c.globalAlpha = .8; img(S['u_' + kd], X(x, y), Y(x, y), 80); c.globalAlpha = 1; }
     let n = 0; for (const e of fx) if ((e.t += dt) < e.life) { drawFx(e); fx[n++] = e; } fx.length = n;
     n = 0; for (const e of dust) if ((e.t += dt) < e.life) { e.vy += (e.g || 260) * dt; e.x += e.vx * dt; e.y += e.vy * dt; c.globalAlpha = 1 - e.t / e.life; if (e.vr) e.r += e.vr * dt; img(e.im, e.x, e.y, e.s, e.s, e.r || 0); dust[n++] = e; } dust.length = n; c.globalAlpha = 1;
     // 収穫した野菜が、はじけて納屋へ飛んでいく

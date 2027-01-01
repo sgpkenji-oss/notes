@@ -19,27 +19,29 @@
   });
 
   // 波の中身。種を固定しているので、同じ面の同じ波はいつも同じ
+  // 野菜の体力・皮・葉は、どのwaveでも同じ。後半の難しさは、丈夫な種類と数を増やして作る。
+  //   N: そのwaveの収穫数（はじけた粒も数える）  B: そのwaveの手ごわさの合計（D.heft の合計）
   function waveOf(si, w) {
-    const S = D.STAGES[si], last = w === S.waves, rnd = seeded(si * 1000 + w * 7 + 3), over = Math.max(0, w - S.waves);
-    const N = Math.min(1300, S.n[0] * S.n[1] ** (w - 1)), hp = S.hp[0] * S.hp[1] ** (w - 1) * 1.04 ** over, // 数には上限をつけ、終わりなしの大群は丈夫さで手ごわくする
-      dur = S.dur[0] + (S.dur[1] - S.dur[0]) * Math.min(1, w / S.waves);
-    const open = Object.entries(S.intro).filter(([, a]) => a <= w).sort((a, b) => a[1] - b[1]), fresh = open.filter(([, a]) => a === w).map(e => e[0]);
-    const g = [], used = new Set(); if (S.script && w <= S.waves) return { w, hp, groups: S.script[w - 1].map(([t, n, at, len]) => ({ t, n, at, gap: len / n })), fresh, last, rush: !last && w % 5 === 0 };
+    const S = D.STAGES[si], last = w === S.waves, rnd = seeded(si * 1000 + w * 7 + 3), in_ = Math.min(w, S.waves) - 1, over = Math.max(0, w - S.waves);
+    const N = Math.min(1300, S.n[0] * S.n[1] ** in_ * 1.05 ** over), B = S.b[0] * S.b[1] ** in_ * 1.1 ** over, dur = S.dur[0] + (S.dur[1] - S.dur[0]) * Math.min(1, w / S.waves);
+    const open = Object.entries(S.intro).filter(([, a]) => a <= w).sort((a, b) => a[1] - b[1]), fresh = open.filter(([, a]) => a === w).map(e => e[0]), rush = !last && w % 5 === 0;
+    if (S.script && w <= S.waves) return { w, groups: S.script[w - 1].map(([t, n, at, len]) => ({ t, n, at, gap: len / n })), fresh, last, rush };
+    const g = [], used = new Set(), worth = t => 1 + (CROPS[t].kids ? CROPS[t].kids[1] : 0), special = t => CROPS[t].arm || CROPS[t].leaf || CROPS[t].dig;
     const use = t => { const k = CROPS[t].kind; used.add(k); if (k === 'hard' || k === 'dig') used.add('hard').add('dig'); }; // かたい皮ともぐる野菜は、同じwaveに重ねない（もぐら頼みにしない）
-    // 同じ備えで済まないよう、1つのwaveには性格の違う野菜（かたい・葉・速い・群れ・丈夫・もぐる）を選ぶ
-    const pick = () => { const o = open.filter(([t]) => !used.has(CROPS[t].kind)), q = o.length ? o : open, t = q[Math.min(q.length - 1, Math.floor((1 - rnd() ** 1.5) * q.length))][0]; use(t); return t; }; if (fresh[0]) use(fresh[0]);
-    // 1つのwaveの収穫数は、はじけた粒も数えてほぼ N。主役の野菜を先に決め、残りを小さい野菜の群れで埋めるので、進むほど必ずにぎやかになる
-    const special = t => CROPS[t].arm || CROPS[t].leaf || CROPS[t].dig;
-    let left = N; const worth = t => 1 + (CROPS[t].kids ? CROPS[t].kids[1] : 0);
-    const add = (t, share, at, len) => { const n = Math.max(1, Math.round(Math.min(N * share / CROPS[t].size, N * share / worth(t)))); g.push({ t, n, at, gap: len / n }); left -= n * worth(t); };
-    let small = open.filter(([t]) => CROPS[t].size <= 1.2).map(e => e[0]); if (!small.length) small = [open[0][0]];
-    if (last) { open.slice(-5).forEach((e, i) => add(e[0], .4, i * dur / 6, dur * .5)); g.push({ t: 'boss', n: 1, at: dur * .35, gap: 1 }); }
-    else if (w % 5 === 0) { const t = fresh[0] || pick(); add(t, special(t) ? .8 : 1.5, 0, dur * .72); add(pick(), .35, dur * .3, dur * .5); } // 5の倍数は大群
-    else if (fresh.length) { add(fresh[0], special(fresh[0]) ? .4 : .75, 0, dur * .8); // 特殊能力の野菜は、初めは少しだけ
-      add(pick(), .5, dur * .3, dur * .6); }
-    else { add(pick(), .5, 0, dur * .6); add(pick(), .45, dur * .25, dur * .6); if (w > 4) add(pick(), .4, dur * .55, dur * .45); }
-    if (left >= 1) { const n = Math.round(left), t = small[Math.floor(rnd() * small.length)]; g.push({ t, n, at: dur * .1, gap: dur * .85 / n }); }
-    return { w, hp, groups: g, fresh, last, rush: !last && w % 5 === 0 };
+    let small = open.filter(([t]) => CROPS[t].size <= 1.2).map(e => e[0]); if (!small.length) small = [open[0][0]]; const fill = small[Math.floor(rnd() * small.length)];
+    // 主役を決める: [種類, 手ごわさの割合, 出はじめ, 出きるまで]。1個も出せないほど重い種類は選ばない
+    const body = Math.max(B * .35, B - N * .45 * D.heft(fill)), P = [], take = (t, share, at, len) => { use(t); P.push({ t, share, at, len }); };
+    const pick = share => { const fit = open.filter(([t]) => t !== fill && D.heft(t) <= body * share * 1.3), o = fit.filter(([t]) => !used.has(CROPS[t].kind)), q = o.length ? o : fit.length ? fit : open; return q[Math.min(q.length - 1, Math.floor((1 - rnd() ** 1.5) * q.length))][0]; };
+    if (last) open.slice(-5).forEach((e, i) => take(e[0], .2, i * dur / 6, dur * .5));
+    else if (rush) { const t = fresh[0] || pick(.75); take(t, special(t) ? .5 : .75, 0, dur * .72); take(pick(.25), special(t) ? .5 : .25, dur * .25, dur * .55); } // 5の倍数は大群
+    else if (fresh[0]) { const s = special(fresh[0]) ? .3 : .55; take(fresh[0], s, 0, dur * .8); take(pick(1 - s), 1 - s, dur * .3, dur * .6); } // 特殊能力の野菜は、初めは少しだけ
+    else { take(pick(.36), .36, 0, dur * .6); take(pick(.34), .34, dur * .25, dur * .6); take(pick(.3), .3, dur * .55, dur * .45); }
+    // 軽い種類から数を決める。数の上限で使いきれなかった手ごわさは、重い種類へ回す
+    let left = N, rest = body, sh = P.reduce((a, p) => a + p.share, 0); for (const p of [...P].sort((a, b) => D.heft(a.t) - D.heft(b.t))) { const n = Math.max(1, Math.min(Math.round(rest * p.share / sh / D.heft(p.t)), Math.ceil(N * .4 / worth(p.t)))); g.push({ t: p.t, n, at: p.at, gap: p.len / n }); rest = Math.max(0, rest - n * D.heft(p.t)); sh -= p.share; left -= n * worth(p.t); }
+    if (rest > body * .12) { const q = open.filter(([t]) => !(special(t) && P.some(p => special(p.t))) && D.heft(t) <= rest * 1.3).sort((a, b) => D.heft(b[0]) / worth(b[0]) - D.heft(a[0]) / worth(a[0]))[0]; if (q) { const n = Math.max(1, Math.min(Math.round(rest / D.heft(q[0])), Math.ceil(Math.max(left, N * .3) / worth(q[0])))); g.push({ t: q[0], n, at: dur * .2, gap: dur * .6 / n }); left -= n * worth(q[0]); } }
+    if (last) g.push({ t: 'boss', n: 1, at: dur * .35, gap: 1 });
+    if (left >= 1) { const n = Math.round(left); g.push({ t: fill, n, at: dur * .1, gap: dur * .85 / n }); } // 残りは小さい野菜の群れ。進むほど必ずにぎやかになる
+    return { w, groups: g, fresh, last, rush };
   }
 
   class Game {
@@ -51,7 +53,7 @@
     }
     emit(k, o) { if (!this.quiet && this.ev.length < 900) { o.k = k; this.ev.push(o); } }
 
-    // ---- 置く・動かす・つなぐ ----
+    // ---- 置く・つなぐ ---- 置いた仲間は動かせない（売ることはできる）
     at(c, r) { return this.units.find(u => u.c === c && u.r === r); }
     can(c, r) { return c >= 0 && r >= 0 && c < COLS && r < ROWS && !this.C.no.has(c + ',' + r); }
     price(k) { return Math.round(UNITS[k].cost * UP.same ** this.units.filter(u => u.k === k).length); }
@@ -67,12 +69,6 @@
     pairs() { return this.units.filter(u => u.mate > u.id).map(u => [u, this.unit(u.mate)]); }
     choices(u) { return this.near(u); }
     link(u, v) { const a = this.part(u), b = this.part(v); u.mate = v.id; v.mate = u.id; if (a && a !== v) this.seek(a); if (b && b !== u) this.seek(b); this.restat(); this.emit('link', { u, v }); }
-    move(u, c, r) {
-      if (!this.can(c, r) || (u.c === c && u.r === r)) return false; const o = this.at(c, r), old = [u.c, u.r];
-      const put = (z, c, r) => { z.c = c; z.r = r; z.x = (c + .5) * CELL; z.y = (r + .5) * CELL; z.cd = Math.max(z.cd, UP.rest); }; put(u, c, r); if (o) put(o, ...old);
-      for (const z of o ? [u, o] : [u]) { const m = this.unit(z.mate); if (m && Math.abs(m.c - z.c) + Math.abs(m.r - z.r) !== 1) this.part(z); }
-      for (const z of this.units) if (z === u || !z.mate) this.seek(z); this.restat(); this.emit('move', { u }); return true;
-    }
     sell(u) { const v = this.part(u); this.gold += Math.floor(u.spent * UP.refund); this.units.splice(this.units.indexOf(u), 1); if (v) this.seek(v); this.restat(); this.emit('sell', { u }); }
     upCost(u, b) { const l = u[b]; return l >= 4 ? 0 : Math.round(UNITS[u.k].cost * UP.cost[l]); }
     canUp(u, b) { const l = u[b], o = u[b === 'a' ? 'b' : 'a']; return l < 4 && !(l >= UP.cross && o > UP.cross); }
@@ -88,8 +84,8 @@
 
     // ---- 波 ----
     start() { if (this.state !== 'ready' && this.state !== 'rest') return; this.w++; this.wave = waveOf(this.si, this.w); this.waveT = 0; this.tail = 0; this.state = 'wave'; this.q = this.wave.groups.map((g, i) => ({ ...g, i, left: g.n, next: g.at })); this.emit('wave', { w: this.w, wave: this.wave }); }
-    spawn(t, path, s, hpk, off) {
-      const T = CROPS[t], e = { id: this.nid++, t, p: path, s, hp: T.boss ? this.S.bossHp * (this.w > this.S.waves ? 1.04 ** (this.w - this.S.waves) : 1) : T.hp * hpk, sp: RULE.speed * T.sp * (.94 + this.rnd() * .12), off: off ?? (this.rnd() - .5) * 38, leaf: T.leaf ? Math.round(T.leaf * (1 + this.w * .015)) : 0, sl: 0, slT: 0, st: 0, stC: 0, kb: 0, mk: 0, mkT: 0, arm: (T.arm || 0) * (T.boss ? 1 + this.w / 30 : hpk ** .5), arm0: 0, under: false, tm: this.rnd() * 3, x: 0, y: 0, dead: false, hit: 0, drip: 9, hk: hpk };
+    spawn(t, path, s, off) {
+      const T = CROPS[t], e = { id: this.nid++, t, p: path, s, hp: T.boss ? this.S.bossHp : T.hp, sp: RULE.speed * T.sp * (.94 + this.rnd() * .12), off: off ?? (this.rnd() - .5) * 38, leaf: T.leaf || 0, sl: 0, slT: 0, st: 0, stC: 0, kb: 0, mk: 0, mkT: 0, arm: T.boss ? this.S.bossArm : T.arm || 0, arm0: 0, under: false, tm: this.rnd() * 3, x: 0, y: 0, dead: false, hit: 0, drip: 9 };
       e.max = e.hp; e.arm0 = e.arm; this.locate(e); this.foes.push(e); return e;
     }
     locate(e) { const o = this.C.paths[e.p].at(e.s, this.tmp || (this.tmp = {})); e.x = o.x - o.dy * e.off; e.y = o.y + o.dx * e.off; e.dx = o.dx; e.dy = o.dy; }
@@ -97,7 +93,7 @@
     step(dt) {
       if (this.state === 'over' || this.state === 'clear') return; this.t += dt;
       if (this.state === 'rest') { this.rest -= dt; if (this.rest <= 0 && this.auto !== false) this.start(); }
-      if (this.state === 'wave') { this.waveT += dt; for (const g of this.q) while (g.left > 0 && this.waveT >= g.next) { const cl = CROPS[g.t].clump; g.left--; g.next += cl ? ((g.n - g.left) % cl ? .07 : g.gap * cl - .07 * (cl - 1)) : g.gap; this.spawn(g.t, g.t === 'boss' ? 0 : (g.n - g.left + g.i) % this.C.paths.length, g.t === 'boss' ? 0 : -this.rnd() * 20, this.wave.hp, g.t === 'boss' ? 0 : undefined); } }
+      if (this.state === 'wave') { this.waveT += dt; for (const g of this.q) while (g.left > 0 && this.waveT >= g.next) { const cl = CROPS[g.t].clump; g.left--; g.next += cl ? ((g.n - g.left) % cl ? .07 : g.gap * cl - .07 * (cl - 1)) : g.gap; this.spawn(g.t, g.t === 'boss' ? 0 : (g.n - g.left + g.i) % this.C.paths.length, g.t === 'boss' ? 0 : -this.rnd() * 20, g.t === 'boss' ? 0 : undefined); } }
       this.walk(dt); if (this.state === 'over') return;
       this.regrid(); this.act(dt); this.fly(dt);
       let n = 0; for (const e of this.foes) if (!e.dead) this.foes[n++] = e; this.foes.length = n;
@@ -113,7 +109,7 @@
         if (e.push > 0) { const q = Math.min(e.push, 420 * dt); e.push -= q; e.s = Math.max(0, e.s - q); this.locate(e); continue; }
         if (e.st > 0) { e.st -= dt; continue; }
         let v = e.sp * (1 - e.sl); e.tm += dt; const L = this.C.paths[e.p].L;
-        if (T.roll) v *= .8 + .6 * e.s / L; if (T.dash && e.tm % 3.4 < .55) v *= 2.6; if (T.dig) e.under = e.tm % 4 > 3 && e.s > 60 && e.s < L - 160; if (T.grow && e.hit <= 0 && e.hp < e.max * 1.3) e.hp += e.max * T.grow * dt;
+        if (T.roll) v *= .8 + .6 * e.s / L; if (T.dash && e.tm % 3.4 < .55) v *= 2.6; if (T.dig) e.under = e.tm % 4 > 3 && e.s > 60 && e.s < L - 160; if (T.grow && e.hit <= 0 && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * T.grow * dt);
         e.s += v * dt; if (e.s >= L - 30) { e.dead = true; const k = D.leak(e.t); this.door = Math.max(0, this.door - k); this.emit('leak', { x: e.x, y: e.y, n: k, t: e.t }); if (this.door <= 0) { this.state = 'over'; this.emit('over', {}); return; } } else this.locate(e);
       }
     }
@@ -189,7 +185,7 @@
     reap(u, e, coin) {
       if (e.dead) return; e.dead = true; const T = CROPS[e.t], v = D.val(e.t) * (coin ? 2 : 1); this.gold += v; this.harvest++; this.count[e.t] = (this.count[e.t] || 0) + 1; u.n++; u.bn++; if (u.bt <= 0) u.bt = .45;
       this.emit('reap', { x: e.x, y: e.y, t: e.t, u, coin, boss: T.boss });
-      if (T.kids) for (let i = 0; i < T.kids[1]; i++) { const z = this.spawn(T.kids[0], e.p, Math.max(0, e.s - this.rnd() * 26), e.hk, (this.rnd() - .5) * 50); z.sl = e.sl; z.slT = e.slT; }
+      if (T.kids) for (let i = 0; i < T.kids[1]; i++) { const z = this.spawn(T.kids[0], e.p, Math.max(0, e.s - this.rnd() * 26), (this.rnd() - .5) * 50); z.sl = e.sl; z.slT = e.slT; }
     }
     burst(u) { if (u.bn > this.bestBurst) this.bestBurst = u.bn; const m = this.unit(u.mate); if (m && !this.noMix) { const k = D.pairKey(u.k, m.k); if (u.bn > (this.best[k] || 0)) this.best[k] = u.bn; } if (u.bn >= 5) this.emit('burst', { u, m, n: u.bn }); }
 

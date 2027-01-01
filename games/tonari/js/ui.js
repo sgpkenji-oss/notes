@@ -1,7 +1,7 @@
 // 画面の部品・入力・保存・進行
 (function () {
   const $ = id => document.getElementById(id), { UNITS, PROPS, ORDER, STAGES, CROPS, UP, PERMA } = D, KEY = 'tonari.v1';
-  let g = null, sp = 1, held = false, last = 0, slow = 0, saveT = 0, ending = 0, tab = 'stages', toasts = [], toastT = 0, foundT = 0, page = null, ask = '', hudT = 0, heavy = 0, down = null;
+  let g = null, sp = 1, held = false, last = 0, slow = 0, saveT = 0, ending = 0, tab = 'stages', toastT = 0, foundT = 0, page = null, ask = '', hudT = 0, heavy = 0, down = null;
   // ---- 保存 ----
   const blank = () => ({ v: 1, seeds: 0, perma: {}, clear: 0, best: [0, 0, 0, 0, 0], end: [0, 0, 0, 0, 0], zukan: {}, crops: {}, total: 0, run: null, opt: { se: .7, bg: .45, shake: true, auto: true } });
   let Sv = blank(); try { const o = JSON.parse(localStorage.getItem(KEY)); if (o && o.v === 1) Sv = { ...blank(), ...o, opt: { ...blank().opt, ...o.opt } }; } catch (e) { }
@@ -25,7 +25,7 @@
     } else if (tab === 'book') {
       const keys = []; ORDER.forEach((a, i) => ORDER.slice(i).forEach(b => keys.push([a, b]))); const n = keys.filter(([a, b]) => D.pairKey(a, b) in Sv.zukan).length;
       P.innerHTML = `<h3 class="sec" style="margin:0 auto 8px">仲間</h3><div class="cards">${ORDER.slice(0, kinds()).map(k => card(k)).join('')}</div><h3 class="sec">まざり方</h3><p class="lead">隣に置いて試したまざり方が残ります。${n} / ${keys.length}</p><div class="book">${keys.map(([a, b]) => { const k = D.pairKey(a, b); return k in Sv.zukan ? `<button class="pg ${page === k ? 'on' : ''}" data-a="page" data-k="${k}" type="button"><span>${ic('u_' + a)}${ic('u_' + b)}</span>最高 ${num(Sv.zukan[k])}</button>` : '<div class="pg no" aria-label="まだ見つけていない">？</div>'; }).join('')}</div>` + (page ? detail(page) : '') +
-        (Object.keys(Sv.crops).length ? `<h3 class="sec">会ったことのある野菜と果物</h3><div class="veg">${Object.keys(CROPS).filter(t => Sv.crops[t]).map(t => `<div>${ic(t)}<span><b>${CROPS[t].name}</b>${CROPS[t].trait}</span></div>`).join('')}</div>` : '');
+        (Object.keys(Sv.crops).length ? `<h3 class="sec">会ったことのある野菜と果物</h3><div class="veg">${Object.keys(CROPS).filter(t => Sv.crops[t]).map(t => `<div>${ic(t)}<span><b>${CROPS[t].name}</b>${CROPS[t].trait}。丈夫さ ${CROPS[t].hp}</span></div>`).join('')}</div>` : '');
     } else {
       P.innerHTML = `<p class="lead">負けても、収穫した分だけ「たね」が残ります。ここでの強化は、ずっと続きます。</p><div class="shelf">${PERMA.filter(p => !p.unit || ORDER.indexOf(p.unit) < kinds()).map(p => { const l = Sv.perma[p.id] || 0, c = D.permaCost(l), f = l => '+' + (l * p.step * 100).toFixed(1).replace('.0', '') + '%'; return `<div class="pm">${ic(p.unit ? 'u_' + p.unit : p.id === 'dmg' ? 'j_carrot' : 'j_starfruit')}<span><b>${p.name}</b><small>${p.desc} ${f(l)} → ${f(l + 1)}</small></span><button data-a="perma" data-k="${p.id}" type="button" ${Sv.seeds < c ? 'disabled' : ''}>${ic('seed')}${num(c)}</button></div>`; }).join('')}</div>`;
     }
@@ -48,7 +48,7 @@
 
   // ---- 戦い ----
   function begin(si, endless, run) {
-    g = run ? Core.Game.load(run) : new Core.Game(si, { perma: { ...Sv.perma }, endless, seed: Math.floor(Math.random() * 1e9) }); g.auto = Sv.opt.auto; V.pick = V.sel = V.drag = null; ending = 0; slow = 0; held = !!run; toasts = []; $('toast').hidden = $('found').hidden = true; foundT = 0;
+    g = run ? Core.Game.load(run) : new Core.Game(si, { perma: { ...Sv.perma }, endless, seed: Math.floor(Math.random() * 1e9) }); g.auto = Sv.opt.auto; V.pick = V.sel = null; ending = 0; slow = 0; held = !!run; $('toast').hidden = $('found').hidden = true; foundT = 0;
     show('play'); shop(); V.begin(g); panel(); hud(true); pause(held); Snd.song(si); keepRun();
   }
   const pause = h => { held = h; $('bPause').classList.toggle('held', h); $('bPause').setAttribute('aria-label', h ? '再開' : '一時停止'); $('held').hidden = !h; if (h) $('toast').hidden = true; };
@@ -58,43 +58,43 @@
   }
   function prices() { for (const b of $('units').children) { const k = b.dataset.k; if (!k) continue; const p = g.price(k); for (const q of b.querySelectorAll('b')) if (q.textContent !== '' + p) q.textContent = p; b.classList.toggle('poor', g.gold < p); b.classList.toggle('on', !!V.pick && V.pick.k === k); } }
   function tip() {
-    let s; if (V.pick) s = '光ったマスを押すと置けます';
-    else if (!g.units.length) s = '仲間を選んで、光ったマスを押すと置けます'; else if (g.w === 0 && g.units.length < 2) s = '隣のマスに置くと、手をつないで力を分けあいます'; else if (g.w === 1 && Sv.clear === 0) s = '仲間を押すと、強くしたり動かしたりできます。動かした直後は少し休みます'; else s = coming();
+    let s; if (V.pick) s = '光ったマスを押すと置けます。あとから動かせません';
+    else if (!g.units.length) s = '仲間を選んで、置く場所を決めよう。あとから動かせません'; else if (g.w === 0 && g.units.length < 2) s = '隣のマスに置くと、手をつないで力を分けあいます'; else if (g.w === 1 && Sv.clear === 0) s = '仲間を押すと、強くできます。置いた仲間は動かせません'; else s = coming();
     if ($('tip')._ !== s) $('tip').innerHTML = $('tip')._ = s; const b = $('bGo'), rest = g.state === 'rest' && !g.auto; b.hidden = !(g.state === 'ready' || rest) || !!V.pick; b.textContent = rest ? '次のwaveへ' : 'はじめる'; b.disabled = !g.units.length;
     b.style.opacity = b.disabled ? .5 : 1;
   }
   // 次に来る野菜の予告。特徴を見て備えられるように、初めての野菜はくせも出す
   let comeW = '', comeS = ''; function coming() {
-    const w = g.w + 1, id = g.si + ':' + w; if (id === comeW) return comeS; comeW = id; if (w > g.S.waves && !g.endless) return comeS = '<b>最後のwave</b> 収穫しきれば勝ち';
-    const W = Core.waveOf(g.si, w), n = {}; for (const q of W.groups) n[q.t] = (n[q.t] || 0) + q.n; const L = Object.entries(n).sort((a, b) => D.leak(b[0]) - D.leak(a[0])), f = W.fresh.find(t => !Sv.crops[t]);
-    return comeS = `<b>次${W.last ? '（最後）' : W.rush ? '（大群）' : ''}</b><span class="cm">${L.map(([t, c]) => `<span title="${t === 'boss' ? g.S.boss : CROPS[t].name + ' ' + CROPS[t].trait}">${ic(t === 'boss' ? 'boss' + g.si + 'smile' : t)}${t === 'boss' ? '' : c}</span>`).join('')}</span>${f ? `<span class="nw"><b>${CROPS[f].name}</b> ${CROPS[f].trait}</span>` : ''}`;
+    const w = g.w + 1, id = g.si + ':' + w; if (id === comeW) return comeS; comeW = id; if (w > g.S.waves && !g.endless) return comeS = `<b>最後のwave</b> ${g.S.boss}が納屋に入ったら負け`;
+    const W = Core.waveOf(g.si, w), n = {}; for (const q of W.groups) n[q.t] = (n[q.t] || 0) + q.n; const L = Object.entries(n).sort((a, b) => D.leak(b[0]) - D.leak(a[0])).slice(0, W.last ? 4 : 5), f = W.fresh.find(t => !Sv.crops[t]);
+    return comeS = `<b>${W.last ? '最後' : '次'}${W.last ? '' : W.rush ? '（大群）' : ''}</b><span class="cm">${L.map(([t, c]) => `<span title="${t === 'boss' ? g.S.boss : CROPS[t].name + ' ' + CROPS[t].trait}">${ic(t === 'boss' ? 'boss' + g.si + 'smile' : t)}${t === 'boss' ? '' : c}</span>`).join('')}</span>${W.last ? `<span class="nw"><b>${g.S.boss}</b> 納屋に入られたら負け</span>` : f ? `<span class="nw"><b>${CROPS[f].name}</b> ${CROPS[f].trait}</span>` : ''}`;
   }
   const AIM = ['先頭', '丈夫な順', '後ろ'], fx = v => v < 10 ? v.toFixed(1) : Math.round(v);
   function effect(u, b) { const s = u.st, n = g.stat(u, u.a + (b === 'a'), u.b + (b === 'b')), o = [], up = (k, l) => { if (n[k] > s[k] * 1.001) o.push(l + '+' + D.pct(n[k] / s[k] - 1)); }; if (n.cap > s.cap) o.push(`一度に${s.cap}→${n.cap}個`); if (n.dmg > s.dmg) o.push(`威力${fx(s.dmg)}→${fx(n.dmg)}`); up('rate', '速さ'); up('life', '長さ'); if (UNITS[u.k].area) up('area', '広さ'); up('range', '届く広さ'); if (s.own) up('own', '「' + PROPS[UNITS[u.k].prop].name + '」'); if (o.length < 3) up('give', '隣へ'); return o.slice(0, 3).join('・'); }
   function panel() {
     const u = V.sel, P = $('panel'); P.hidden = !u && !V.pick; P.classList.toggle('pick', !u && !!V.pick); if (!u) { const h = V.pick ? card(V.pick.k, 1) : ''; if (P._ !== h) P.innerHTML = P._ = h; P.classList.remove('up'); return; } const T = UNITS[u.k], m = g.unit(u.mate), near = g.choices(u);
     const up = b => { const l = u[b], can = g.canUp(u, b), c = g.upCost(u, b), pips = `<span class="pips">${[0, 1, 2, 3].map(i => `<i class="${i < l ? 'y' : ''}"></i>`).join('')}</span>`, nm = T[b.toUpperCase()].name; return can ? `<button class="${b} ${g.gold < c ? 'poor' : ''}" data-a="up" data-b="${b}" type="button"><small>${nm} ${pips}<em>${ic('coin')}${num(c)}</em></small><strong>${T[b.toUpperCase()].names[l]}</strong><small>${effect(u, b)}</small></button>` : `<button class="${b} full" type="button" disabled><small>${nm} ${pips}</small><strong>${l >= 4 ? T[b.toUpperCase()].names[3] : 'ここまで'}</strong><small>${l >= 4 ? 'いちばん上まで育った' : '3段目より上は、片方だけ'}</small></button>`; };
-    const pr = PROPS[T.prop], html = `<div class="ph">${ic('u_' + u.k)}<h3>${T.name}</h3><b class="role r_${u.k}">${T.role}</b><p>${m ? m.k === u.k ? `${T.name}どうし` : D.mixName(u.k, m.k) : '相棒なし'}<br>威力${fx(u.st.dmg)}・${u.st.rate >= 1 ? '毎秒' + u.st.rate.toFixed(1) + '回' : (1 / u.st.rate).toFixed(1) + '秒に1回'}・${u.st.cap}個ずつ</p><button data-a="x" type="button" aria-label="閉じる">×</button></div><div class="pb"><button data-a="mate" type="button" ${near.length > (m ? 1 : 0) ? '' : 'disabled style="opacity:.6"'}>${m ? '相棒' + ic('u_' + m.k) + (near.length > 1 ? '替える' : '') : '相棒なし'}</button><button data-a="aim" type="button">${AIM[u.aim]}</button><button data-a="move" class="${V.drag && V.drag.tap ? 'on' : ''}" type="button">動かす</button><button data-a="sell" type="button">売る ${num(u.spent * UP.refund)}</button></div><div class="pu">${up('a')}${up('b')}</div>`;
+    const pr = PROPS[T.prop], html = `<div class="ph">${ic('u_' + u.k)}<h3>${T.name}</h3><b class="role r_${u.k}">${T.role}</b><p>${m ? m.k === u.k ? `${T.name}どうし` : D.mixName(u.k, m.k) : '相棒なし'}<br>威力${fx(u.st.dmg)}・${u.st.rate >= 1 ? '毎秒' + u.st.rate.toFixed(1) + '回' : (1 / u.st.rate).toFixed(1) + '秒に1回'}・${u.st.cap}個ずつ</p><button data-a="x" type="button" aria-label="閉じる">×</button></div><div class="pb"><button data-a="mate" type="button" ${near.length > (m ? 1 : 0) ? '' : 'disabled style="opacity:.6"'}>${m ? '相棒' + ic('u_' + m.k) + (near.length > 1 ? '替える' : '') : '相棒なし'}</button><button data-a="aim" type="button">${AIM[u.aim]}</button><button data-a="sell" type="button">売る ${num(u.spent * UP.refund)}</button></div><div class="pu">${up('a')}${up('b')}</div>`;
     if (P._ !== html) P.innerHTML = P._ = html; P.classList.toggle('up', V.screen(u.x, u.y)[1] > innerHeight - 230);
   }
   $('panel').addEventListener('click', e => {
     const b = e.target.closest('button'), u = V.sel; if (!b || !g) return; const a = b.dataset.a; if (!u) { V.pick = null; Snd.play('hover'); panel(); prices(); tip(); return; }
-    if (a === 'up') { if (!g.upgrade(u, b.dataset.b)) Snd.play('no'); } else if (a === 'x') { V.sel = null; V.drag = null; } else if (a === 'aim') { u.aim = (u.aim + 1) % 3; Snd.play('hover'); } else if (a === 'sell') { V.sel = null; V.drag = null; g.sell(u); }
-    else if (a === 'mate') { const n = g.choices(u); if (n.length) g.link(u, n[(n.findIndex(v => v.id === u.mate) + 1) % n.length]); } else if (a === 'move') { V.drag = V.drag ? null : { u, tap: true }; Snd.play('hover'); }
+    if (a === 'up') { if (!g.upgrade(u, b.dataset.b)) Snd.play('no'); } else if (a === 'x') V.sel = null; else if (a === 'aim') { u.aim = (u.aim + 1) % 3; Snd.play('hover'); } else if (a === 'sell') { V.sel = null; g.sell(u); }
+    else if (a === 'mate') { const n = g.choices(u); if (n.length) g.link(u, n[(n.findIndex(v => v.id === u.mate) + 1) % n.length]); }
     panel(); prices();
   });
-  $('units').addEventListener('click', e => { const b = e.target.closest('.un'); if (!b || !b.dataset.k) return; const k = b.dataset.k; V.sel = null; V.drag = null; V.pick = V.pick && V.pick.k === k ? null : { k }; Snd.play('hover'); panel(); prices(); tip(); });
+  $('units').addEventListener('click', e => { const b = e.target.closest('.un'); if (!b || !b.dataset.k) return; const k = b.dataset.k; V.sel = null; V.pick = V.pick && V.pick.k === k ? null : { k }; Snd.play('hover'); panel(); prices(); tip(); });
   $('bGo').onclick = () => { g.start(); Snd.play('go'); pause(false); tip(); };
 
   function hud(all) {
     const set = (id, v) => { const el = $(id); if (el._ !== v) el.textContent = el._ = v; }; set('hDoor', '' + g.door); $('hDoor').parentNode.classList.toggle('low', g.door <= 30); set('hGold', num(g.gold)); set('hWave', g.endless ? '' + g.w : g.w + '/' + g.S.waves); set('hN', num(g.harvest)); const r = V.rate; set('hRate', r >= 1 ? `毎秒 ${r < 10 ? r.toFixed(1) : Math.round(r)}` : ''); $('hRate').style.transform = `scale(${1 + Math.min(.45, r / 90)})`; prices(); tip(); if (V.sel) panel();
   }
-  const toast = h => { toasts.push(h); }, nextToast = dt => { if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true; if (toastT <= 0 && toasts.length && !held && foundT <= 0) { $('toast').innerHTML = toasts.shift(); $('toast').hidden = false; toastT = 4.2; } };
+  const nextToast = dt => { if (toastT > 0 && (toastT -= dt) <= 0) $('toast').hidden = true; };
   function events() {
     for (const e of g.ev) {
-      if (e.k === 'found') { const nw = !(e.key in Sv.zukan), a = e.u.k, b = e.m.k; if (nw) { Sv.zukan[e.key] = 0; store(); slow = 1.5; V.found(e.u, e.m); Snd.play('found'); const F = $('found'); F.style.setProperty('--ca', PROPS[UNITS[a].prop].color); F.style.setProperty('--cb', PROPS[UNITS[b].prop].color); F.innerHTML = `<div class="duo">${ic('u_' + a)}${ic('u_' + b)}</div><p>はじめてのまざり方！</p><h2>${a === b ? UNITS[a].name + 'どうし' : D.mixName(a, b)}</h2>${a === b ? '' : `<p>と「${D.mixName(b, a)}」</p>`}`; F.style.top = V.screen(e.u.x, e.u.y)[1] < innerHeight * .4 ? '64%' : '27%'; $('toast').hidden = true; toastT = Math.max(toastT, 0) ? .01 : 0; F.hidden = true; void F.offsetWidth; F.hidden = false; foundT = 2.6; } else V.say(D.mixName(a, b), { x: V.wide ? e.u.y : e.u.x, y: (V.wide ? e.u.x : e.u.y) - 40, size: 24, life: 1.2, col: '#fff', edge: PROPS[UNITS[b].prop].color }); }
-      else if (e.k === 'wave') { for (const t of e.wave.fresh) if (!Sv.crops[t]) { Sv.crops[t] = 1; toast(`${ic(t)}<span><b>${CROPS[t].name}がやってきた</b>${CROPS[t].trait}</span>`); } if (e.wave.rush && e.w > 1) { V.say('大群がくる！', big('#ffb3a0')); } if (e.wave.last) { V.say(g.S.boss + '！', big('#ffe45c')); toast(`${ic('boss' + g.si + 'smile')}<span><b>最後のwave ${g.S.boss}</b>納屋に入られたら負け。みんなで収穫しきろう</span>`); } }
-      else if (e.k === 'clear' || e.k === 'over') { ending = e.k === 'clear' ? 3.2 : 1.8; V.pick = V.drag = V.sel = null; panel(); if (e.k === 'over') { Snd.play('end'); V.say('納屋がいっぱい…', big('#ffc9bd')); } else V.say('守りきった！', { ...big('#ffe45c'), life: 2.6 }); merge(); Sv.run = null; finish(e.k === 'clear'); }
+      if (e.k === 'found') { const nw = !(e.key in Sv.zukan), a = e.u.k, b = e.m.k; if (nw) { Sv.zukan[e.key] = 0; store(); slow = 1.5; V.found(e.u, e.m); Snd.play('found'); const F = $('found'); F.style.setProperty('--ca', PROPS[UNITS[a].prop].color); F.style.setProperty('--cb', PROPS[UNITS[b].prop].color); F.innerHTML = `<div class="duo">${ic('u_' + a)}${ic('u_' + b)}</div><div><p>はじめてのまざり方！</p><h2>${a === b ? UNITS[a].name + 'どうし' : D.mixName(a, b)}</h2>${a === b ? '' : `<p>と「${D.mixName(b, a)}」</p>`}</div>`; F.hidden = true; void F.offsetWidth; F.hidden = false; foundT = 2.6; } else V.say(D.mixName(a, b), { x: V.wide ? e.u.y : e.u.x, y: (V.wide ? e.u.x : e.u.y) - 40, size: 24, life: 1.2, col: '#fff', edge: PROPS[UNITS[b].prop].color }); }
+      else if (e.k === 'wave') { for (const t of e.wave.fresh) Sv.crops[t] = 1; } // waveの初めは、野菜の入口を隠さないよう何も重ねない。野菜の紹介は、下の予告に出す
+      else if (e.k === 'clear' || e.k === 'over') { ending = e.k === 'clear' ? 3.2 : 1.8; V.pick = V.sel = null; panel(); if (e.k === 'over') { Snd.play('end'); V.say('納屋がいっぱい…', big('#ffc9bd')); } else V.say('守りきった！', { ...big('#ffe45c'), life: 2.6 }); merge(); Sv.run = null; finish(e.k === 'clear'); }
     }
   }
   const big = col => { const [, , x, y] = V.cell((innerWidth - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--right')) || 0)) / 2, innerHeight * .34); return { x: V.wide ? y : x, y: V.wide ? x : y, size: 46, life: 1.7, col }; };
@@ -109,18 +109,17 @@
 
   // ---- 指とマウス ----
   const cv = $('cv'), unitAt = (px, py) => { const [c, r, x, y] = V.cell(px, py); return g.at(c, r) || g.units.map(u => [Math.hypot(u.x - x, u.y - y), u]).sort((a, b) => a[0] - b[0]).filter(z => z[0] < 52)[0]?.[1]; };
-  cv.addEventListener('pointerdown', e => { if (!g || $('dock').hidden || !$('menu').hidden || !$('end').hidden || ending || down) return; Snd.start(); try { cv.setPointerCapture(e.pointerId); } catch (z) { } const [c, r] = V.cell(e.clientX, e.clientY); down = { id: e.pointerId, x: e.clientX, y: e.clientY, u: null }; if (V.pick) { V.pick.c = c; V.pick.r = r; } else if (V.drag && V.drag.tap) { V.drag.c = c; V.drag.r = r; } else down.u = unitAt(e.clientX, e.clientY); });
-  cv.addEventListener('pointermove', e => { if (!g) return; const [c, r] = V.cell(e.clientX, e.clientY); if (V.pick && (down || e.pointerType === 'mouse')) { V.pick.c = c; V.pick.r = r; } else if (V.drag && (down || e.pointerType === 'mouse')) { V.drag.c = c; V.drag.r = r; } else if (down && down.u && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 12) { V.sel = null; V.drag = { u: down.u, c, r }; panel(); } });
+  cv.addEventListener('pointerdown', e => { if (!g || $('dock').hidden || !$('menu').hidden || !$('end').hidden || ending || down) return; Snd.start(); try { cv.setPointerCapture(e.pointerId); } catch (z) { } const [c, r] = V.cell(e.clientX, e.clientY); down = { id: e.pointerId, x: e.clientX, y: e.clientY, u: null }; if (V.pick) { V.pick.c = c; V.pick.r = r; } else down.u = unitAt(e.clientX, e.clientY); });
+  cv.addEventListener('pointermove', e => { if (!g) return; const [c, r] = V.cell(e.clientX, e.clientY); if (V.pick && (down || e.pointerType === 'mouse')) { V.pick.c = c; V.pick.r = r; } });
   const up = e => {
     if (!down || down.id !== e.pointerId) return; const d = down; down = null; if (!g || ending) return; const [c, r] = V.cell(e.clientX, e.clientY), can = g.can(c, r);
     if (V.pick) { const o = g.at(c, r); if (can && !o) { const u = g.place(V.pick.k, c, r); if (u) { V.pick = null; keepRun(); } else { Snd.play('no'); toastNow('お金が足りません。野菜を収穫してためよう'); } } else if (o) { V.pick = null; V.sel = o; } else { V.pick.c = undefined; if (e.pointerType === 'mouse') Snd.play('no'); } }
-    else if (V.drag) { const u = V.drag.u; V.drag = null; if (can && g.units.includes(u)) g.move(u, c, r); if (d.u === null) V.sel = g.units.includes(u) ? u : null; keepRun(); }
     else { V.sel = d.u && d.u !== V.sel ? d.u : null; if (V.sel) Snd.play('hover'); }
     panel(); prices(); tip();
   };
-  const toastNow = s => { if (toastT > 0 && !$('toast').hidden && $('toast').querySelector('.ic')) return; $('toast').textContent = s; $('toast').hidden = false; toastT = 1.8; };
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { down = null; if (V.drag && !V.drag.tap) V.drag = null; }); cv.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('keydown', e => { if (!g || !$('menu').hidden || !$('end').hidden || e.target.matches('input')) return; const n = +e.key; if (n >= 1 && n <= 8) { const b = $('units').children[n - 1]; if (!b.disabled) b.click(); } else if (e.key === ' ') { e.preventDefault(); if (g.state === 'ready') { if (g.units.length) $('bGo').click(); } else pause(!held); } else if (e.key === 'Escape') { if (V.pick || V.sel || V.drag) { V.pick = V.sel = V.drag = null; panel(); prices(); } else menu(); } else if (e.key === 'f') $('bSpeed').click(); });
+  const toastNow = s => { $('toast').textContent = s; $('toast').hidden = false; toastT = 1.8; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { down = null; }); cv.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('keydown', e => { if (!g || !$('menu').hidden || !$('end').hidden || e.target.matches('input')) return; const n = +e.key; if (n >= 1 && n <= 8) { const b = $('units').children[n - 1]; if (!b.disabled) b.click(); } else if (e.key === ' ') { e.preventDefault(); if (g.state === 'ready') { if (g.units.length) $('bGo').click(); } else pause(!held); } else if (e.key === 'Escape') { if (V.pick || V.sel) { V.pick = V.sel = null; panel(); prices(); } else menu(); } else if (e.key === 'f') $('bSpeed').click(); });
 
   // ---- ボタン ----
   $('bSpeed').onclick = () => { sp = sp % 3 + 1; $('bSpeed').textContent = '×' + sp; $('bSpeed').classList.toggle('on', sp > 1); }; $('bPause').onclick = () => { if (g.state === 'ready') { $('bGo').click(); return; } pause(!held); };

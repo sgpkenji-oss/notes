@@ -12,7 +12,7 @@ const spots = {}; const cov = (si, c, r, k) => spots[si + k + c + ',' + r] ??= c
 // 読みで出す働き: 次のwaveたちの野菜に対して、1秒あたりどれだけ収穫できそうか
 function worth(g, st, pr, k, ahead) {
   let sum = 0; for (let j = 0; j < ahead; j++) { const W = waveOf(g.si, Math.min(g.S.waves, g.w + 1 + j)); for (const q of W.groups) {
-    const T = CROPS[q.t], hp = T.boss ? g.S.bossHp : T.hp * W.hp, arm = (T.arm || 0) * (T.boss ? 1 + g.w / 30 : W.hp ** .5), crowd = T.boss ? 1 : Math.max(1, Math.min(60, 70 / (q.gap * 74 * T.sp + 1) * 1.6)), leaf = T.leaf || 0;
+    const T = CROPS[q.t], hp = T.boss ? g.S.bossHp : T.hp, arm = T.boss ? g.S.bossArm : T.arm || 0, crowd = T.boss ? 1 : Math.max(1, Math.min(60, 70 / (q.gap * 74 * T.sp + 1) * 1.6)), leaf = T.leaf || 0;
     let hits = k === 'bee' ? st.cap * 2 : Math.min(st.cap, crowd * (k === 'farmer' ? 2.4 : k === 'scare' ? 3 : k === 'cow' ? 4 : 1)), rate = st.rate * (k === 'windy' ? st.life / .3 : 1), d = st.dmg;
     if (pr.again) rate *= 1 + P.again(pr.again); if (pr.crit) d *= 1 + 3 * P.crit(pr.crit); const sh = pr.shell ? .4 : 1, eff = Math.max(d * .1, d - arm * sh); let v = rate * hits * eff; if (pr.chain) v *= 1 + Math.min(P.chainN(pr.chain), crowd) * .5; if (pr.splash) v *= 1 + Math.min(P.splashN(pr.splash), crowd) * .4;
     v = Math.min(v / (hp + leaf * eff / (1 + (pr.shell ? P.peel(pr.shell) : 0))), rate * hits); if (pr.slow && !T.thorn) v += .12 * rate * hits * P.slow(pr.slow); if (pr.stun) v += .05 * rate * hits; sum += v * T.size * (T.boss ? hp / 60 : 1);
@@ -34,7 +34,7 @@ function idea(g, team, rnd, noise) {
 const rate = (g, w0, d0) => { let far = 0, n = 0; for (const e of g.foes) { far = Math.max(far, e.s / COURSE[g.si].paths[e.p].L); n += e.hp; } return g.state === 'clear' ? 1e6 + g.door : g.state === 'over' ? -1e5 + g.t : (g.door - d0) * 40 - far * 60 + g.harvest * .02 - n * .002; };
 
 function play(o) {
-  if (o.ov) { const S = STAGES[o.stage]; if (o.ov.hp) S.hp[1] = o.ov.hp; if (o.ov.hp0) S.hp[0] = o.ov.hp0; if (o.ov.boss) S.bossHp = o.ov.boss; if (o.ov.gold) S.gold = o.ov.gold; if (o.ov.n) S.n = o.ov.n; if (o.ov.bonus) S.bonus = o.ov.bonus; }
+  if (o.ov) { const S = STAGES[o.stage]; if (o.ov.b) S.b[1] = o.ov.b; if (o.ov.b0) S.b[0] = o.ov.b0; if (o.ov.script) S.script = o.ov.script; if (o.ov.boss) S.bossHp = o.ov.boss; if (o.ov.gold) S.gold = o.ov.gold; if (o.ov.n) S.n = o.ov.n; if (o.ov.bonus) S.bonus = o.ov.bonus; }
   const g = new Game(o.stage, { quiet: true, seed: o.seed, noMix: o.noMix, maxPairs: o.maxPairs, perma: o.perma || {} }), rnd = seeded(o.seed * 99 + 5), all = D.ORDER.slice(0, g.S.units), team = o.team || all, log = []; let lh = 0, lt = 0, peak = 0, think = 0, seenW = -1;
   const nearRoad = roads(o.stage);
   const dumb = () => { for (let i = 0; i < 6; i++) { const k = team[Math.floor(rnd() * team.length)], up = legal(g); if (g.units.length > 2 && rnd() < .5 && up.length) { const m = up[Math.floor(rnd() * up.length)]; if (m.cost <= g.gold) apply(g, m); } else if (g.price(k) <= g.gold) { const f = nearRoad.filter(([c, r]) => !g.at(c, r)); if (f.length) g.place(k, ...f[Math.floor(rnd() * f.length)]); } } };
