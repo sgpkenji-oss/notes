@@ -110,9 +110,8 @@
       const v = me.v = Math.max(r, old || 0), left = G.bossLeft[i], win = v >= left * 1.15, pc = Math.min(99, Math.floor(v / left * 100)); $('fcT').textContent = win ? '主を収穫できそう！' : `主の見込み ${pc}%`; $('fcB').style.transform = `scaleX(${Math.min(1, v / left)})`; box.className = win ? 'win' : ''; if (old != null && v > old) { void box.offsetWidth; box.classList.add('up'); }
     }; me.tm = setTimeout(step, old == null ? 180 : 900); // 連打のあいだは計算しない
   }
-  const bindOf = id => D.BINDS.find(b => b.id === id);
   function result() {
-    const r = last, bd = G.re.n && !G.cleared && Object.values(G.lv).some(l => l) ? C.binds(G).filter(b => b !== 'art')[0] : null, t = `${G.re.n ? `転生${G.re.n}回目・` : ''}${G.day}日目・${time(G.time)}${bd ? ` <b class="bd">${bindOf(bd).name}</b>` : ''}`; if (!r) { htm($('gRes'), t); return; }
+    const r = last, t = `${G.re.n ? `転生${G.re.n}回目・` : ''}${G.day}日目・${time(G.time)}`; if (!r) { htm($('gRes'), t); return; }
     let s = `${t}<br>きのうは <b>${r.count.toLocaleString()}個</b> 収穫、<b>+${fmt(r.sum)}</b>`; const x = []; if (r.bulk) x.push('まとめ売り ' + fmt(r.bulk)); if (r.interest) x.push('利息 ' + fmt(r.interest)); if (x.length) s += `（うち${x.join('・')}）`;
     if (r.boss === 'lose') s += `。${D.STAGES[r.stage].boss}は残り${Math.ceil(r.left * 100)}%、次は${Math.ceil(r.carry * 100)}%から`; if (r.boss === 'win') s += `。${D.STAGES[r.stage].boss}を収穫！`; htm($('gRes'), s);
   }
@@ -137,13 +136,13 @@
   // ---- 終わり ----
   const RANK = [[35, '伝説の農家'], [50, '大名人'], [70, '名人'], [100, '一人前の農家'], [1e9, '見習い卒業']];
   function ending() {
-    G.seen = true; const first = !meta.clears; meta.clears++; const bk = G.re.n ? 'bestRe' : 'best', isBest = meta[bk] == null || G.time < meta[bk]; if (isBest) meta[bk] = G.time; const got = C.pay(G), n1 = G.re.n + 1, bv = 2 ** (G.re.bl.val || 0), bp = 1.8 ** (G.re.bl.pow || 0); const bs = C.binds(G), lvAll = D.SKILLS.reduce((a, s) => a + G.lv[s.id], 0), rec = meta.bind ||= {}, fresh = bs.filter(b => rec[b] == null), lvBest = meta.minLv == null || lvAll < meta.minLv; for (const b of bs) rec[b] = rec[b] == null ? G.time : Math.min(rec[b], G.time); if (lvBest) meta.minLv = lvAll; meta.runs.unshift({ t: Math.round(G.time), d: G.day - 1, h: G.heir, a: G.arts }); meta.runs.length = Math.min(8, meta.runs.length); Save.putMeta(); save(true); show('end'); V.drop(); startDemo(4); Snd.play('win'); Snd.song(4);
+    G.seen = true; const first = !meta.clears; meta.clears++; const bk = G.re.n ? 'bestRe' : 'best', isBest = meta[bk] == null || G.time < meta[bk]; if (isBest) meta[bk] = G.time; const got = C.pay(G), n1 = G.re.n + 1, bv = 2 ** (G.re.bl.val || 0), bp = 1.8 ** (G.re.bl.pow || 0); meta.runs.unshift({ t: Math.round(G.time), d: G.day - 1, h: G.heir, a: G.arts }); meta.runs.length = Math.min(8, meta.runs.length); Save.putMeta(); save(true); show('end'); V.drop(); startDemo(4); Snd.play('win'); Snd.song(4);
     const sum = Object.values(G.src).reduce((a, b) => a + b, 0) || 1, rows = [['h', '手で刈った'], ['f', 'なかま'], ['w', 'おてんき'], ['b', 'はじけた']], lv = D.BRANCHES.map(b => [b, C.branchLv(G, b.id)]), mx = Math.max(...lv.map(x => x[1]), 1);
-    $('endBox').innerHTML = `<h2>5つの畑、まるごと大収穫！</h2><div class="top"><div class="time">${jpTime(G.time)}</div><div><div class="rank">${RANK.find(r => G.time / 60 <= r[0])[1]}</div>${isBest && (!first || G.re.n) ? '最速記録を更新' : `最速 ${jpTime(meta[bk])}`}<br>${G.day - 1}日・${G.total.toLocaleString()}個を収穫</div></div>${bs.length ? `<div class="bs">${bs.map(b => `<span><i class="ic" data-ic="${bindOf(b).icon}"></i>${bindOf(b).name}${fresh.includes(b) ? '<em>はじめて達成</em>' : ''}</span>`).join('')}</div>` : ''}
+    $('endBox').innerHTML = `<h2>5つの畑、まるごと大収穫！</h2><div class="top"><div class="time">${jpTime(G.time)}</div><div><div class="rank">${RANK.find(r => G.time / 60 <= r[0])[1]}</div>${isBest && (!first || G.re.n) ? '最速記録を更新' : `最速 ${jpTime(meta[bk])}`}<br>${G.day - 1}日・${G.total.toLocaleString()}個を収穫</div></div>
       <div class="cols"><div><h3>売上の内訳</h3>${rows.map(([k, n]) => { const v = (G.src[k] || 0) / sum; return `<div class="ln"><span>${n}</span><u style="width:${Math.max(1, v * 100)}%;background:${colors[k]}"></u><span>${Math.round(v * 100)}%</span></div>`; }).join('')}</div>
-      <div><h3>育てた枝（スキル合計Lv${lvAll}${lvBest && !first ? '・最少記録' : ''}）</h3>${lv.map(([b, l]) => `<div class="ln"><span>${b.name}</span><u style="width:${Math.max(1, l / mx * 100)}%;background:${b.color}"></u><span>Lv${l}</span></div>`).join('')}</div>
+      <div><h3>育てた枝</h3>${lv.map(([b, l]) => `<div class="ln"><span>${b.name}</span><u style="width:${Math.max(1, l / mx * 100)}%;background:${b.color}"></u><span>Lv${l}</span></div>`).join('')}</div>
       <div><h3>主を収穫した時間</h3>${G.bossAt.map((b, i) => `<div class="ln"><span>${D.STAGES[i].name}</span><span>${b.day}日目</span><span>${time(b.time)}</span></div>`).join('')}</div>
-      <div><h3>選んだ奥義</h3><div class="ar">${G.arts.map(a => `<i class="ic" data-ic="${a}"></i>${D.ARTS.find(x => x.id === a).name}`).join('') || 'なし（奥義なしクリア！）'}</div></div></div>
+      <div><h3>選んだ奥義</h3><div class="ar">${G.arts.map(a => `<i class="ic" data-ic="${a}"></i>${D.ARTS.find(x => x.id === a).name}`).join('') || 'なし'}</div></div></div>
       <div class="un"><i class="ic" data-ic="starfruit"></i><div><b>ごほうび: 豊穣の星 ${got}個${n1 > 1 ? '' : '・「転生」が開きました'}</b><br>転生すると、次の周はずっと 売値${mulT(D.RE.val(n1) * bv)}・威力${mulT(D.RE.pow(n1) * bp)}・育つ速さ${mulT(D.RE.grow(n1))}。星でさらに強くなれます。</div></div><div class="btns"><button type="button" id="eRe">転生へ進む</button><button type="button" id="eGo">この畑を続ける</button></div>`;
     icons($('endBox')); $('eRe').onclick = () => rebirth(); $('eGo').onclick = () => { V.drop(); demo = null; toBarn(); };
   }
@@ -158,11 +157,10 @@
     const now = [D.RE.val(R.n) * 2 ** B('val'), D.RE.pow(R.n) * 1.8 ** B('pow'), D.RE.grow(R.n)], nx = [D.RE.val(n) * 2 ** B('val'), D.RE.pow(n) * 1.8 ** B('pow'), D.RE.grow(n)];
     $('rebBox').innerHTML = `<div class="rt"><h2>${n}回目の転生</h2><div class="st"><i class="ic" data-ic="starfruit"></i>星 ${R.star}</div></div>
       <div class="ml">${['売値', '威力', '育つ速さ'].map((t, i) => `<div><span>${t}</span><small>${mulT(now[i])} →</small><b>${mulT(nx[i])}</b></div>`).join('')}</div>
-      <p>スキルとお金は最初からになり、上の倍率とご利益はずっと残ります。夏の畑から先は、作物も手ごわくなります。重ねるほど、しぼった育て方でも主を倒せるようになります。</p>
+      <p>スキルとお金は最初からになり、上の倍率とご利益はずっと残ります。夏の畑から先は、作物も手ごわくなります。</p>
       <h3>育った状態で始めるスキル（家宝をひとつ選ぶ）</h3><div class="kp hr">${D.HEIR.map(h => { const two = D.SKILLS.filter(s => s.br === h.id && s.row === 0); return `<button type="button" data-h="${h.id}" aria-pressed="${h.id === heirR}" class="${h.id === heirR ? 'on' : ''}"><b>${h.name}</b><span>${two.map(s => `<i class="ic" data-ic="${s.id}"></i>`).join('')}${two.length ? 'Lv2から' : 'なし'}</span></button>`; }).join('')}</div><p>${D.HEIR.find(h => h.id === heirR).desc}</p>
       <h3>星でご利益を授かる</h3><div class="bl">${D.BLESS.map(b => { const l = B(b.id), max = l >= b.max, c = D.blessCost(b, l), ok = !max && R.star >= c; return `<button type="button" id="bl_${b.id}" data-b="${b.id}" class="${max ? 'max' : ok ? 'ok' : ''}" ${ok ? '' : 'aria-disabled="true"'}><i class="ic" data-ic="${b.icon}"></i><strong>${b.name}</strong><span>${b.desc}</span><em>${l ? b.show(l) : 'なし'}${max ? '' : ` → ${b.show(l + 1)}`}</em><b>${max ? '最大' : `星${c}`}</b></button>`; }).join('')}</div>
       ${cap ? `<h3>引き継ぐ奥義（${cap}つまで。もう一度押すと外れます）</h3><div class="kp">${G.arts.map(a => `<button type="button" data-a="${a}" aria-pressed="${keep.includes(a)}" class="${keep.includes(a) ? 'on' : ''}"><i class="ic" data-ic="${a}"></i>${D.ARTS.find(x => x.id === a).name}</button>`).join('')}</div>` : ''}
-      <h3>縛りの記録</h3><p>その条件でクリアすると、自動で記録されます。家宝と引き継いだ奥義も数えます。最少スキル: 合計Lv${meta.minLv ?? '—'}</p><div class="bd">${D.BINDS.map(b => { const t = (meta.bind || {})[b.id]; return `<div class="${t != null ? 'on' : ''}"><i class="ic" data-ic="${b.icon}"></i><strong>${b.name}</strong><span>${b.desc}</span><em>${t != null ? '最速 ' + jpTime(t) : 'まだ'}</em></div>`; }).join('')}</div>
       <div class="btns"><button type="button" id="rGo">転生する</button><button type="button" id="rBack">まだ続ける</button></div>`;
     const box = $('rebBox'); icons(box);
     box.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { if (C.bless(G, b.dataset.b)) { Snd.play('art'); save(); rebirth(); $('bl_' + b.dataset.b).classList.add('hit'); } else Snd.play('no'); });

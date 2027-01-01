@@ -126,12 +126,6 @@
   // hard: 作物と主のかたさ。奥の畑ほど手ごわくなる。重ねるほど威力(pow)の伸びが上回り、しぼった育て方でも勝てるようになる
   // vet: まだ上げていないスキルLvのうち、主への威力(bossPow)に数える割合。初回は0
   const RE = { val: n => 3 ** n, pow: n => 2 ** n, grow: n => 1 + .25 * n, hard: (n, s) => (1 + .25 * n) ** (1.6 * s), vet: n => .95 * (1 - .75 ** n) };
-  // 縛りプレイの記録。クリアしたときに、上げたスキル・家宝・奥義の枝から自動で見分ける
-  const BINDS = [
-    { id: 'h1', icon: 'h1', name: '手しごと縛り', desc: '攻撃は手しごとだけ' }, { id: 'f1', icon: 'f1', name: 'なかま縛り', desc: '攻撃はなかまだけ' }, { id: 'w1', icon: 'w1', name: 'おてんき縛り', desc: '攻撃はおてんきだけ' },
-    { id: 'h2', icon: 'H1', name: '手しごと一筋', desc: '手しごとしか上げない' }, { id: 'f2', icon: 'F1', name: 'なかま一筋', desc: 'なかましか上げない' }, { id: 'w2', icon: 'W1', name: 'おてんき一筋', desc: 'おてんきしか上げない' },
-    { id: 'art', icon: 'seed', name: '奥義なし', desc: '奥義をひとつも使わない' }, { id: 'none', icon: 'b1', name: '攻めなし', desc: '手しごと・なかま・おてんきを上げない' },
-  ];
   const starsFor = (sec, n) => 4 + [120, 90, 60, 45, 30, 20].filter(m => sec / 60 <= m).length + Math.min(5, n);
   const BL = (id, icon, name, max, base, desc, show) => ({ id, icon, name, max, base, desc, show });
   const BLESS = [
@@ -157,7 +151,7 @@
   };
   const plotSize = l => D.M.size(l);
 
-  const D = { EARLY, F, RE, BINDS, BLESS, blessCost, starsFor, STAGES, TYPE_HP, TYPE_VAL, TYPE_W, CROP_NAME, BRANCHES, ROW_NEED, SKILLS, ARTS, ART_NEED, HEIR, TILE, SHAPES, M: SHAPES.wide, use(name) { D.M = SHAPES[name]; }, plotSize,
+  const D = { EARLY, F, RE, BLESS, blessCost, starsFor, STAGES, TYPE_HP, TYPE_VAL, TYPE_W, CROP_NAME, BRANCHES, ROW_NEED, SKILLS, ARTS, ART_NEED, HEIR, TILE, SHAPES, M: SHAPES.wide, use(name) { D.M = SHAPES[name]; }, plotSize,
     SK: Object.fromEntries(SKILLS.map(s => [s.id, s])), LV_ALL: SKILLS.reduce((a, s) => a + s.max, 0) };
   if (typeof module !== 'undefined') module.exports = D; else root.D = D;
 })(this);

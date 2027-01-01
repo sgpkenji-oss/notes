@@ -332,14 +332,6 @@
   function bless(G, id) { const b = D.BLESS.find(b => b.id === id), l = G.re.bl[id] || 0, c = D.blessCost(b, l); if (l >= b.max || G.re.star < c) return false; G.re.star -= c; G.re.bl[id] = l + 1; return true; }
   const reborn = (G, heir, keep) => newGame(heir, { n: G.re.n + 1, star: G.re.star, bl: { ...G.re.bl }, keep: keep.slice(0, G.re.bl.art || 0) });
 
-  // いま守れている縛り。家宝の Lv2 や引き継いだ奥義も「使った」に数える（ご利益で広がる畑だけは数えない）
-  function binds(G) {
-    const used = br => D.SKILLS.some(s => s.br === br && G.lv[s.id] > (s.id === 'b1' ? 3 * (G.re.bl.land || 0) : 0)) || G.arts.some(a => a[0].toLowerCase() === br);
-    const atk = ['h', 'f', 'w'].filter(used), base = used('b') || used('c'), out = [];
-    if (atk.length === 1) { if (!base) out.push(atk[0] + '2'); out.push(atk[0] + '1'); } if (!atk.length) out.push('none'); if (!G.arts.length) out.push('art');
-    return out;
-  }
-
-  const Core = { binds,  forecast, migrate, newGame, noRe, pay, bless, reborn, cost, canBuy, buy, rowOpen, branchLv, artState, takeArt, effects, Day, bossReady };
+  const Core = { forecast, migrate, newGame, noRe, pay, bless, reborn, cost, canBuy, buy, rowOpen, branchLv, artState, takeArt, effects, Day, bossReady };
   if (typeof module !== 'undefined') module.exports = Core; else root.Core = Core;
 })(this);
